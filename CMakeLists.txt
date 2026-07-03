@@ -1,0 +1,272 @@
+cmake_minimum_required(VERSION 3.16)
+
+execute_process(
+    COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/build-aux/git-version-gen" .tarball-version
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE ABCIP_VERSION
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+)
+if(NOT ABCIP_VERSION)
+    set(ABCIP_VERSION "UNKNOWN")
+endif()
+
+project(abcip
+    VERSION 0.0.0
+    DESCRIPTION "A simple packet crafting tool"
+    LANGUAGES CXX
+)
+set(PROJECT_VERSION "${ABCIP_VERSION}")
+
+include(CheckCXXSymbolExists)
+include(CheckIncludeFileCXX)
+include(GNUInstallDirs)
+
+option(ENABLE_ADDRESS_SANITIZER "Enable address sanitizer support" OFF)
+option(ENABLE_DAQ "Build the abcip DAQ module when LibDAQ headers are available" ON)
+set(LIBDAQ_INCLUDE_DIR "" CACHE PATH "Path to LibDAQ headers")
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+check_include_file_cxx("arpa/inet.h" HAVE_ARPA_INET_H)
+check_include_file_cxx("netinet/in.h" HAVE_NETINET_IN_H)
+check_cxx_symbol_exists(gettimeofday "sys/time.h" HAVE_GETTIMEOFDAY)
+check_cxx_symbol_exists(memset "cstring" HAVE_MEMSET)
+check_cxx_symbol_exists(strcasecmp "strings.h" HAVE_STRCASECMP)
+check_cxx_symbol_exists(strncasecmp "strings.h" HAVE_STRNCASECMP)
+check_cxx_symbol_exists(strtol "cstdlib" HAVE_STRTOL)
+
+find_path(PCAP_INCLUDE_DIR pcap.h)
+find_library(PCAP_LIBRARY NAMES pcap)
+if(NOT PCAP_INCLUDE_DIR OR NOT PCAP_LIBRARY)
+    message(FATAL_ERROR "Missing libpcap >= 1.0.0")
+endif()
+add_library(Pcap::Pcap UNKNOWN IMPORTED)
+set_target_properties(Pcap::Pcap PROPERTIES
+    IMPORTED_LOCATION "${PCAP_LIBRARY}"
+    INTERFACE_INCLUDE_DIRECTORIES "${PCAP_INCLUDE_DIR}"
+)
+
+if(LIBDAQ_INCLUDE_DIR)
+    find_path(DAQ_INCLUDE_DIR daq_module_api.h PATHS "${LIBDAQ_INCLUDE_DIR}" NO_DEFAULT_PATH)
+else()
+    find_path(DAQ_INCLUDE_DIR daq_module_api.h)
+endif()
+if(ENABLE_DAQ AND DAQ_INCLUDE_DIR)
+    set(BUILD_DAQ ON)
+else()
+    set(BUILD_DAQ OFF)
+    if(ENABLE_DAQ)
+        message(STATUS "LibDAQ headers not found; DAQ module disabled")
+    endif()
+endif()
+
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/config.h.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/config.h"
+)
+
+add_library(abcip_warnings INTERFACE)
+target_compile_options(abcip_warnings INTERFACE
+    -Wall -Wextra -Wformat -Wformat-security -pedantic
+)
+if(ENABLE_ADDRESS_SANITIZER)
+    target_compile_options(abcip_warnings INTERFACE -fsanitize=address -fno-omit-frame-pointer)
+    target_link_options(abcip_warnings INTERFACE -fsanitize=address)
+endif()
+
+set(PROTO_HEADERS
+    src/protos/arp.h
+    src/protos/eth.h
+    src/protos/frag6.h
+    src/protos/gre.h
+    src/protos/icmp4.h
+    src/protos/icmp6.h
+    src/protos/ip4.h
+    src/protos/ip6.h
+    src/protos/modbus.h
+    src/protos/mpls.h
+    src/protos/opt6.h
+    src/protos/phy.h
+    src/protos/pimp.h
+    src/protos/ppp.h
+    src/protos/pppoe.h
+    src/protos/protocol.h
+    src/protos/prototool.h
+    src/protos/raw.h
+    src/protos/rte6.h
+    src/protos/tcp.h
+    src/protos/tcp_receiver.h
+    src/protos/udp.h
+    src/protos/vlan.h
+)
+set(PROTOTOOL_INC "${CMAKE_CURRENT_BINARY_DIR}/src/protos/prototool-inc.h")
+set(PROTOTOOL_NEW "${CMAKE_CURRENT_BINARY_DIR}/src/protos/prototool-new.h")
+add_custom_command(
+    OUTPUT "${PROTOTOOL_INC}" "${PROTOTOOL_NEW}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/src/protos"
+    COMMAND /bin/sh -c "grep -h -A 2 '__PROTOTOOL_TAG__' '${CMAKE_CURRENT_SOURCE_DIR}'/src/protos/*.h | sort -u | grep include | grep -iv xyz > '${PROTOTOOL_INC}'"
+    COMMAND /bin/sh -c "grep -h -A 2 '__PROTOTOOL_TAG__' '${CMAKE_CURRENT_SOURCE_DIR}'/src/protos/*.h | sort -u | grep PROTOTOOL_NEW | grep -iv xyz > '${PROTOTOOL_NEW}'"
+    DEPENDS ${PROTO_HEADERS}
+    VERBATIM
+)
+add_custom_target(generate_prototool_headers
+    DEPENDS "${PROTOTOOL_INC}" "${PROTOTOOL_NEW}"
+)
+
+add_library(abc_proto_obj OBJECT
+    src/protos/arp.cc
+    src/protos/eth.cc
+    src/protos/frag6.cc
+    src/protos/gre.cc
+    src/protos/icmp4.cc
+    src/protos/icmp6.cc
+    src/protos/ip4.cc
+    src/protos/ip6.cc
+    src/protos/modbus.cc
+    src/protos/mpls.cc
+    src/protos/opt6.cc
+    src/protos/phy.cc
+    src/protos/pimp.cc
+    src/protos/ppp.cc
+    src/protos/pppoe.cc
+    src/protos/protocol.cc
+    src/protos/prototool.cc
+    src/protos/raw.cc
+    src/protos/rte6.cc
+    src/protos/tcp.cc
+    src/protos/tcp_receiver.cc
+    src/protos/udp.cc
+    src/protos/vlan.cc
+    ${PROTO_HEADERS}
+    "${PROTOTOOL_INC}"
+    "${PROTOTOOL_NEW}"
+)
+add_dependencies(abc_proto_obj generate_prototool_headers)
+target_compile_definitions(abc_proto_obj PRIVATE HAVE_CONFIG_H)
+target_include_directories(abc_proto_obj PRIVATE
+    "${CMAKE_CURRENT_BINARY_DIR}"
+    "${CMAKE_CURRENT_BINARY_DIR}/src/protos"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/protos"
+)
+target_link_libraries(abc_proto_obj PRIVATE abcip_warnings)
+
+add_library(abc_common_obj OBJECT
+    src/common/abc_io.cc
+    src/common/abc_io.h
+    src/common/abc_ip.cc
+    src/common/abc_ip.h
+    src/common/attribute.cc
+    src/common/attribute.h
+    src/common/cake.cc
+    src/common/cake.h
+    src/common/cmd_parser.cc
+    src/common/cmd_parser.h
+    src/common/command.h
+    src/common/data.cc
+    src/common/data.h
+    src/common/data_parser.cc
+    src/common/data_parser.h
+    src/common/dumb_user.cc
+    src/common/dumb_user.h
+    src/common/endpoint_node.cc
+    src/common/endpoint_node.h
+    src/common/field.cc
+    src/common/field.h
+    src/common/net_endpoint.cc
+    src/common/net_endpoint.h
+    src/common/packet.h
+    src/common/parser.h
+    src/common/pile.cc
+    src/common/pile.h
+    src/common/pseudo_hdr.cc
+    src/common/pseudo_hdr.h
+    src/common/reader.h
+    src/common/status.cc
+    src/common/status.h
+    src/common/stream_reader.cc
+    src/common/stream_reader.h
+    src/common/user.cc
+    src/common/user.h
+    src/common/writer.h
+)
+target_compile_definitions(abc_common_obj PRIVATE HAVE_CONFIG_H)
+target_include_directories(abc_common_obj PRIVATE
+    "${CMAKE_CURRENT_BINARY_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/protos"
+)
+target_link_libraries(abc_common_obj PRIVATE abcip_warnings)
+
+add_library(abc_core STATIC
+    $<TARGET_OBJECTS:abc_proto_obj>
+    $<TARGET_OBJECTS:abc_common_obj>
+)
+target_include_directories(abc_core PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/protos"
+)
+target_link_libraries(abc_core PUBLIC abcip_warnings)
+
+add_executable(abcip
+    src/app/main.cc
+    src/app/pcap_writer.cc
+    src/app/pcap_writer.h
+)
+target_compile_definitions(abcip PRIVATE HAVE_CONFIG_H)
+target_include_directories(abcip PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+target_link_libraries(abcip PRIVATE abc_core Pcap::Pcap)
+
+add_executable(wire_demo src/app/wire_demo.cc)
+target_compile_definitions(wire_demo PRIVATE HAVE_CONFIG_H)
+target_include_directories(wire_demo PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+target_link_libraries(wire_demo PRIVATE abc_core)
+
+add_executable(node_demo src/app/node_demo.cc)
+target_compile_definitions(node_demo PRIVATE HAVE_CONFIG_H)
+target_include_directories(node_demo PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+target_link_libraries(node_demo PRIVATE abc_core)
+
+if(BUILD_DAQ)
+    add_library(daq_abc MODULE
+        src/daq/abc_daq.cc
+        src/daq/abc_daq.h
+        src/daq/base_daq.cc
+        src/daq/base_daq.h
+        src/daq/daq_lib.cc
+        src/daq/daq_lib.h
+        src/daq/daq_writer.cc
+        src/daq/daq_writer.h
+        src/daq/abc_daq_ioctl.h
+    )
+    target_compile_definitions(daq_abc PRIVATE HAVE_CONFIG_H)
+    target_include_directories(daq_abc PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}"
+        "${DAQ_INCLUDE_DIR}"
+    )
+    target_link_libraries(daq_abc PRIVATE abc_core)
+    set_target_properties(daq_abc PROPERTIES
+        PREFIX ""
+        OUTPUT_NAME "daq_abc"
+    )
+    install(TARGETS daq_abc LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}/abcip")
+endif()
+
+install(TARGETS abcip wire_demo node_demo RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+
+enable_testing()
+find_program(BASH_EXECUTABLE bash)
+find_program(TCPDUMP_EXECUTABLE tcpdump)
+if(BASH_EXECUTABLE AND TCPDUMP_EXECUTABLE)
+    add_test(
+        NAME check
+        COMMAND "${CMAKE_COMMAND}" -E env "ABCIP=$<TARGET_FILE:abcip>" "${BASH_EXECUTABLE}" check.sh
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/test"
+    )
+else()
+    message(STATUS "bash or tcpdump not found; test/check.sh will not be registered")
+endif()

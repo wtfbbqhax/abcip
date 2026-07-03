@@ -102,7 +102,7 @@ public:
 
     bool Ok() override { return true; }
 
-    unsigned GetWrittenAmount() override { return written; }
+    unsigned GetWrittenAmount() { return written; }
 
     vector<PacketBuf> Drain() {
         vector<PacketBuf> out;
@@ -127,7 +127,7 @@ static bool ParseCommand(
     ss >> noskipws;
     StreamReader* sr = new StreamReader(&ss);
     CommandParser cp(sr,
-        "a,b,c,d,atob,btoa,config,define,let,r,repeat", false);
+        "a,b,c,d,atob,btoa,config,define,let,r,repeat");
     if (!cp.Load(out))
         return false;
     return cp.Good();

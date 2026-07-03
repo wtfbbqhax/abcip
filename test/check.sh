@@ -24,7 +24,7 @@ for fin in $TOP/*.abc ; do
 
     echo -n "Testing $abc: "
 
-    ../src/app/abcip --pcap $TMP/$pcap < $fin &> /dev/null &&
+    ${ABCIP:-../src/app/abcip} --pcap $TMP/$pcap < $fin &> /dev/null &&
         tcpdump -tvnnXXr $TMP/$pcap > $TMP/$fout 2> /dev/null
 
     tcpdump -tvnnXXr $TOP/ref/$pcap > ref/$fout 2> /dev/null
@@ -44,4 +44,3 @@ if [ $fail -gt 0 ] ; then
     echo "Failures = $bad"
     exit -1
 fi
-

@@ -35,6 +35,10 @@
 #include <netinet/ip.h>
 #include <netinet/ip6.h>
 
+#ifndef IPPROTO_MPLS
+#define IPPROTO_MPLS 137
+#endif
+
 #include "cake.h"
 #include "field.h"
 #include "packet.h"
@@ -195,4 +199,3 @@ void Ip6Pimp::HelpBind (ostream& out) {
 }
 
 Pimp* Ip6Protocol::GetPimp () { return new Ip6Pimp; }
-

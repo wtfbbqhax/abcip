@@ -44,6 +44,8 @@ protected:
     virtual void Checksum(const Packet&);
 
 private:
+    friend class TcpReceiver;
+
     void Recv(uint8_t ctl, uint32_t len, uint32_t rseq, uint32_t rack);
     class TcpImpl* my;
 };
@@ -54,4 +56,3 @@ PROTOTOOL_NEW(TcpProtocol);
 #endif
 
 #endif
-

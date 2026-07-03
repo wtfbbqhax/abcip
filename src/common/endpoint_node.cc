@@ -120,7 +120,7 @@ public:
     }
 
     bool Ok() override { return true; }
-    unsigned GetWrittenAmount() override { return written; }
+    unsigned GetWrittenAmount() { return written; }
 
     vector<PacketBuf> Drain() {
         vector<PacketBuf> out;
@@ -142,7 +142,7 @@ static bool ParseNodeCommand(
     istringstream ss(script);
     ss >> noskipws;
     StreamReader* sr = new StreamReader(&ss);  // Lexer takes ownership
-    CommandParser cp(sr, "a,b,c,d,atob,btoa,config,define,let,r,repeat", false);
+    CommandParser cp(sr, "a,b,c,d,atob,btoa,config,define,let,r,repeat");
     if (!cp.Load(out))
         return false;
     return cp.Good();
@@ -313,8 +313,7 @@ void EndpointNodeImpl::GeneratePackets(Packet& pkt)
             *writer << pkt;
     }
 
-    // Step 5: discard leftover data (matches AbcIpImpl::Generate).
-    pile->SkipLeftover(pkt);
+    // Any remaining payload has been drained by the flush loop above.
 }
 
 //-------------------------------------------------------------------------

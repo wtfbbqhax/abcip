@@ -47,6 +47,8 @@ Makefile.in
 /src/app/abcip
 /src/protos/prototool-inc.h
 /src/protos/prototool-new.h
+/cmake-build*/
+/cmake-asan*/
 
 # Other stuff
 *.rej

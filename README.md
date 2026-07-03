@@ -4,14 +4,14 @@ pcaps for testing, especially pcaps containing flawed packets.
 To get started after cloning the repo, do this:
 
 ````
-    ./bootstrap
-    ./configure
-    make
-    make install
+    cmake -S . -B cmake-build
+    cmake --build cmake-build
+    cmake --install cmake-build
 ````
 
-You can also ./configure --enable-daq to produce a DAQ that can be used with
-Snort.  Use --with-daq-includes=/path/to/daq/include if needed.
+The DAQ module is built automatically when LibDAQ headers are available.  To
+disable it, configure with `-DENABLE_DAQ=OFF`.  To point CMake at a custom
+LibDAQ include directory, use `-DLIBDAQ_INCLUDE_DIR=/path/to/daq/include`.
 
 To run it, do this:
 
@@ -65,4 +65,3 @@ This produces 2 packets: a syn from a to b and a syn-ack from b to a.  The
 latter also has 16 bytes of payload.  The packets are both eth:ip4:tcp and
 contain default values for anything not explicitly specified, such as
 addresses.  The source port is 12345 and the destination port is 80.
-
