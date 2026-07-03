@@ -104,6 +104,10 @@ const string& AbcIp::GetRootId () {
     return my->sa->GetRootId();
 }
 
+Pile* AbcIp::GetPile(bool a2b) {
+    return a2b ? my->sa : my->sb;
+}
+
 bool AbcIp::AtoB () {
     Packet pkt(my->ua->GetCake());
     my->Generate(pkt, my->sa, true);

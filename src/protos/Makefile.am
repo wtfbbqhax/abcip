@@ -3,8 +3,11 @@ noinst_LTLIBRARIES = libproto.la
 
 libproto_la_SOURCES = \
 arp.cc arp.h \
+tcp_receiver.cc tcp_receiver.h \
+cisco_metadata.cc cisco_metadata.h \
 eth.cc eth.h \
 frag6.cc frag6.h \
+geneve.cc geneve.h \
 gre.cc gre.h \
 icmp4.cc icmp4.h \
 icmp6.cc icmp6.h \
@@ -23,7 +26,8 @@ raw.cc raw.h \
 rte6.cc rte6.h \
 tcp.cc tcp.h \
 udp.cc udp.h \
-vlan.cc vlan.h
+vlan.cc vlan.h \
+vxlan.cc vxlan.h
 
 BUILT_SOURCES = \
 prototool-inc.h \

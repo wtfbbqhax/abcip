@@ -37,6 +37,7 @@ public:
     bool Configure();
 
     class Cake& GetCake(bool a2b);
+    class Pile* GetPile(bool a2b);
     unsigned GetLayer(const std::string&, bool a2b);
 
     const std::string& GetProtocol(unsigned lyr, bool a2b);

@@ -4,6 +4,8 @@ noinst_LTLIBRARIES = libcommon.la
 libcommon_la_SOURCES = \
 abc_io.cc abc_io.h \
 abc_ip.cc abc_ip.h \
+endpoint_node.cc endpoint_node.h \
+net_endpoint.cc net_endpoint.h \
 attribute.cc attribute.h \
 cake.cc cake.h \
 cmd_parser.cc cmd_parser.h \
@@ -24,3 +26,6 @@ writer.h
 
 libcommon_la_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir)/src/protos
 
+
+libcommon_la_LIBADD = \
+$(top_builddir)/src/protos/libproto.la
