@@ -296,6 +296,7 @@ public:
 
     vector<PacketBuf> Send(const string& opts);
     bool Receive(const uint8_t* pkt, uint32_t len);
+    bool ReceiveIP(const uint8_t* pkt, uint32_t len);
     bool Configure(const string& opts);
 
     const char* Role() const { return role.c_str(); }
@@ -408,6 +409,12 @@ bool EndpointNodeImpl::Receive(const uint8_t* pkt, uint32_t len)
     return rx->Receive(pkt, len);
 }
 
+bool EndpointNodeImpl::ReceiveIP(const uint8_t* pkt, uint32_t len)
+{
+    if (!rx) return false;
+    return rx->ReceiveIP(pkt, len);
+}
+
 bool EndpointNodeImpl::Configure(const string& opts)
 {
     Command cmd;
@@ -460,6 +467,11 @@ vector<PacketBuf> EndpointNode::Send(const string& opts)
 bool EndpointNode::Receive(const uint8_t* pkt, uint32_t len)
 {
     return my->Receive(pkt, len);
+}
+
+bool EndpointNode::ReceiveIP(const uint8_t* pkt, uint32_t len)
+{
+    return my->ReceiveIP(pkt, len);
 }
 
 bool EndpointNode::Configure(const string& opts)

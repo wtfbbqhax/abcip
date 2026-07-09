@@ -137,6 +137,11 @@ public:
     bool Receive(const PacketBuf& pkt)
         { return Receive(pkt.data(), (uint32_t)pkt.size()); }
 
+    // Receive a raw IP packet (no Ethernet/VLAN framing).
+    bool ReceiveIP(const uint8_t* pkt, uint32_t len);
+    bool ReceiveIP(const PacketBuf& pkt)
+        { return ReceiveIP(pkt.data(), (uint32_t)pkt.size()); }
+
     // ------------------------------------------------------------------
     // Configure
     //

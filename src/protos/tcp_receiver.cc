@@ -61,6 +61,7 @@
 static constexpr uint32_t ETH_HDR_LEN    = 14;
 static constexpr uint16_t ETHERTYPE_IP4  = 0x0800;
 static constexpr uint16_t ETHERTYPE_IP6  = 0x86DD;
+static constexpr uint16_t ETHERTYPE_VLAN = 0x8100;
 
 // IPv4 field offsets (within the IP header)
 static constexpr uint32_t IP4_OFF_VER_IHL = 0;   // 1 byte: version(4) + IHL(4)
@@ -107,13 +108,22 @@ bool TcpReceiver::Receive(const uint8_t* pkt, uint32_t len)
     if (!pkt || len < ETH_HDR_LEN)
         return false;
 
+    const uint8_t* p   = pkt + ETH_HDR_LEN;
+    uint32_t       rem = len  - ETH_HDR_LEN;
     uint16_t ethertype = read16(pkt + 12);
 
+    while (ethertype == ETHERTYPE_VLAN) {
+        if (rem < 4) return false;
+        ethertype = read16(p + 2);
+        p   += 4;
+        rem -= 4;
+    }
+
     if (ethertype == ETHERTYPE_IP4)
-        return ParseIPv4(pkt + ETH_HDR_LEN, len - ETH_HDR_LEN);
+        return ParseIPv4(p, rem);
 
     if (ethertype == ETHERTYPE_IP6)
-        return ParseIPv6(pkt + ETH_HDR_LEN, len - ETH_HDR_LEN);
+        return ParseIPv6(p, rem);
 
     // Some stacks use a small raw shim before the IP header instead of
     // Ethernet.  Accept those by locating the first plausible IP header.

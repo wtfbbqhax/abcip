@@ -200,13 +200,19 @@ bool AbcIoImpl::SetVar (
 
     if ( ProtoTool::Validate(cmd.GetName(), proto, opt->key, opt->value) )
     {
-        cake.Set(opt->key, opt->value);
+        if (cmd.GetName() == CMD_CFG)
+            cake.Store(opt->key, opt->value, true);
+        else
+            cake.Set(opt->key, opt->value);
         return true;
     }
     if ( layer == cake.GetTopLayer() &&
          User::Validate(cmd.GetName(), opt->key, opt->value) )
     {
-        cake.Set(opt->key, opt->value);
+        if (cmd.GetName() == CMD_CFG)
+            cake.Store(opt->key, opt->value, true);
+        else
+            cake.Set(opt->key, opt->value);
         return true;
     }
     if ( status.Ok() )
@@ -342,4 +348,3 @@ int AbcIo::Execute (int maxPkts) {
 
     return numCmds;
 }
-

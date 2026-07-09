@@ -165,6 +165,8 @@ add_library(abc_common_obj OBJECT
     src/common/attribute.h
     src/common/cake.cc
     src/common/cake.h
+    src/common/client_pool.cc
+    src/common/client_pool.h
     src/common/cmd_parser.cc
     src/common/cmd_parser.h
     src/common/command.h
@@ -178,6 +180,9 @@ add_library(abc_common_obj OBJECT
     src/common/endpoint_node.h
     src/common/field.cc
     src/common/field.h
+    src/common/flow_program.cc
+    src/common/flow_program.h
+    src/common/mbuf_policy.h
     src/common/net_endpoint.cc
     src/common/net_endpoint.h
     src/common/packet.h
@@ -193,6 +198,8 @@ add_library(abc_common_obj OBJECT
     src/common/stream_reader.h
     src/common/user.cc
     src/common/user.h
+    src/common/virtual_interface.cc
+    src/common/virtual_interface.h
     src/common/writer.h
 )
 target_compile_definitions(abc_common_obj PRIVATE HAVE_CONFIG_H)
@@ -234,15 +241,19 @@ target_include_directories(abcip PRIVATE
 )
 target_link_libraries(abcip PRIVATE abc Pcap::Pcap)
 
-add_executable(wire_demo src/app/wire_demo.cc)
-target_compile_definitions(wire_demo PRIVATE HAVE_CONFIG_H)
-target_include_directories(wire_demo PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-target_link_libraries(wire_demo PRIVATE abc)
+function(add_abcip_demo name)
+    add_executable(${name} src/app/${name}.cc)
+    target_compile_definitions(${name} PRIVATE HAVE_CONFIG_H)
+    target_include_directories(${name} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_link_libraries(${name} PRIVATE abc)
+endfunction()
 
-add_executable(node_demo src/app/node_demo.cc)
-target_compile_definitions(node_demo PRIVATE HAVE_CONFIG_H)
-target_include_directories(node_demo PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-target_link_libraries(node_demo PRIVATE abc)
+add_abcip_demo(wire_demo)
+add_abcip_demo(node_demo)
+add_abcip_demo(vi_demo)
+add_abcip_demo(pool_demo)
+add_abcip_demo(program_demo)
+add_abcip_demo(multi_demo)
 
 if(BUILD_DAQ)
     add_library(daq_abc MODULE
@@ -275,12 +286,23 @@ install(TARGETS abc
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
 )
-install(TARGETS abcip wire_demo node_demo
+install(TARGETS
+    abcip
+    wire_demo
+    node_demo
+    vi_demo
+    pool_demo
+    program_demo
+    multi_demo
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
 )
 install(FILES
+    src/common/client_pool.h
     src/common/endpoint_node.h
+    src/common/flow_program.h
+    src/common/mbuf_policy.h
     src/common/net_endpoint.h
+    src/common/virtual_interface.h
     DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/abcip"
 )
 

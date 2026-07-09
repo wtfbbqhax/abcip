@@ -106,6 +106,9 @@ static int GetDataLinkType (const char* proto)
     if ( !strncasecmp(proto, "eth", 3) )
         return DLT_EN10MB;
 
+    if ( !strncasecmp(proto, "raw", 3) )
+        return DLT_NULL;
+
     if ( !strncasecmp(proto, "ip4", 3) )
         return DLT_IPV4;
 
