@@ -1,0 +1,260 @@
+[
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/arp.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/arp.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/arp.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/arp.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/eth.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/eth.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/eth.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/eth.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/frag6.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/frag6.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/frag6.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/frag6.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/gre.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/gre.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/gre.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/gre.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/icmp4.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/icmp4.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/icmp4.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/icmp4.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/icmp6.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/icmp6.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/icmp6.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/icmp6.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/ip4.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/ip4.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/ip4.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/ip4.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/ip6.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/ip6.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/ip6.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/ip6.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/modbus.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/modbus.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/modbus.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/modbus.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/mpls.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/mpls.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/mpls.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/mpls.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/opt6.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/opt6.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/opt6.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/opt6.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/phy.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/phy.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/phy.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/phy.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/pimp.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/pimp.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/pimp.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/pimp.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/ppp.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/ppp.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/ppp.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/ppp.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/pppoe.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/pppoe.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/pppoe.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/pppoe.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/protocol.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/protocol.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/protocol.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/protocol.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/prototool.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/prototool.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/prototool.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/prototool.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/raw.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/raw.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/raw.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/raw.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/rte6.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/rte6.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/rte6.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/rte6.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/tcp.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/tcp.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/tcp.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/tcp.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/tcp_receiver.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/tcp_receiver.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/tcp_receiver.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/tcp_receiver.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/udp.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/udp.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/udp.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/udp.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/build/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_proto_obj.dir/src/protos/vlan.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/protos/vlan.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/protos/vlan.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir/src/protos/vlan.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/abc_io.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/abc_io.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/abc_io.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/abc_io.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/abc_ip.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/abc_ip.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/abc_ip.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/abc_ip.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/attribute.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/attribute.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/attribute.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/attribute.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/cake.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/cake.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/cake.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/cake.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/cmd_parser.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/cmd_parser.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/cmd_parser.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/cmd_parser.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/data.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/data.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/data.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/data.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/data_parser.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/data_parser.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/data_parser.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/data_parser.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/dumb_user.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/dumb_user.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/dumb_user.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/dumb_user.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/endpoint_node.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/endpoint_node.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/endpoint_node.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/endpoint_node.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/field.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/field.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/field.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/field.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/net_endpoint.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/net_endpoint.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/net_endpoint.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/net_endpoint.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/pile.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/pile.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/pile.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/pile.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/pseudo_hdr.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/pseudo_hdr.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/pseudo_hdr.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/pseudo_hdr.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/status.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/status.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/status.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/status.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/stream_reader.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/stream_reader.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/stream_reader.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/stream_reader.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -g -std=c++11 -arch arm64 -fPIC -Wall -Wextra -Wformat -Wformat-security -pedantic -fsanitize=address -fno-omit-frame-pointer -o CMakeFiles/abc_common_obj.dir/src/common/user.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/common/user.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/common/user.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir/src/common/user.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -g -std=c++11 -arch arm64 -fPIE -o CMakeFiles/abcip.dir/src/app/main.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/app/main.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/app/main.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abcip.dir/src/app/main.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/protos -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -g -std=c++11 -arch arm64 -fPIE -o CMakeFiles/abcip.dir/src/app/pcap_writer.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/app/pcap_writer.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/app/pcap_writer.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abcip.dir/src/app/pcap_writer.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -g -std=c++11 -arch arm64 -fPIE -o CMakeFiles/wire_demo.dir/src/app/wire_demo.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/app/wire_demo.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/app/wire_demo.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/wire_demo.dir/src/app/wire_demo.cc.o"
+},
+{
+  "directory": "/Users/viroemer/co/wtfbbqhax/abcip/build",
+  "command": "/usr/bin/c++ -DHAVE_CONFIG_H -I/Users/viroemer/co/wtfbbqhax/abcip/build -I/Users/viroemer/co/wtfbbqhax/abcip/src/common -g -std=c++11 -arch arm64 -fPIE -o CMakeFiles/node_demo.dir/src/app/node_demo.cc.o -c /Users/viroemer/co/wtfbbqhax/abcip/src/app/node_demo.cc",
+  "file": "/Users/viroemer/co/wtfbbqhax/abcip/src/app/node_demo.cc",
+  "output": "/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/node_demo.dir/src/app/node_demo.cc.o"
+}
+]

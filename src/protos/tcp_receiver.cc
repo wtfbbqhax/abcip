@@ -115,6 +115,18 @@ bool TcpReceiver::Receive(const uint8_t* pkt, uint32_t len)
     if (ethertype == ETHERTYPE_IP6)
         return ParseIPv6(pkt + ETH_HDR_LEN, len - ETH_HDR_LEN);
 
+    // Some stacks use a small raw shim before the IP header instead of
+    // Ethernet.  Accept those by locating the first plausible IP header.
+    for (uint32_t off = 0; off <= 8 && off < len; ++off) {
+        uint8_t version = (pkt[off] >> 4) & 0xF;
+
+        if (version == 4 && ParseIPv4(pkt + off, len - off))
+            return true;
+
+        if (version == 6 && ParseIPv6(pkt + off, len - off))
+            return true;
+    }
+
     return false;  // unsupported ethertype
 }
 

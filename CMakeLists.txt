@@ -20,6 +20,7 @@ set(PROJECT_VERSION "${ABCIP_VERSION}")
 
 include(CheckCXXSymbolExists)
 include(CheckIncludeFileCXX)
+include(CMakePackageConfigHelpers)
 include(GNUInstallDirs)
 
 option(ENABLE_ADDRESS_SANITIZER "Enable address sanitizer support" OFF)
@@ -202,15 +203,24 @@ target_include_directories(abc_common_obj PRIVATE
 )
 target_link_libraries(abc_common_obj PRIVATE abcip_warnings)
 
-add_library(abc_core STATIC
+add_library(abc SHARED
     $<TARGET_OBJECTS:abc_proto_obj>
     $<TARGET_OBJECTS:abc_common_obj>
 )
-target_include_directories(abc_core PUBLIC
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/protos"
+add_library(abcip::abc ALIAS abc)
+set_target_properties(abc PROPERTIES
+    OUTPUT_NAME abc
+    SOVERSION 0
 )
-target_link_libraries(abc_core PUBLIC abcip_warnings)
+target_include_directories(abc
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/common>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/abcip>
+    PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/protos"
+)
+target_link_libraries(abc PRIVATE abcip_warnings)
 
 add_executable(abcip
     src/app/main.cc
@@ -218,18 +228,21 @@ add_executable(abcip
     src/app/pcap_writer.h
 )
 target_compile_definitions(abcip PRIVATE HAVE_CONFIG_H)
-target_include_directories(abcip PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-target_link_libraries(abcip PRIVATE abc_core Pcap::Pcap)
+target_include_directories(abcip PRIVATE
+    "${CMAKE_CURRENT_BINARY_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/protos"
+)
+target_link_libraries(abcip PRIVATE abc Pcap::Pcap)
 
 add_executable(wire_demo src/app/wire_demo.cc)
 target_compile_definitions(wire_demo PRIVATE HAVE_CONFIG_H)
 target_include_directories(wire_demo PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-target_link_libraries(wire_demo PRIVATE abc_core)
+target_link_libraries(wire_demo PRIVATE abc)
 
 add_executable(node_demo src/app/node_demo.cc)
 target_compile_definitions(node_demo PRIVATE HAVE_CONFIG_H)
 target_include_directories(node_demo PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-target_link_libraries(node_demo PRIVATE abc_core)
+target_link_libraries(node_demo PRIVATE abc)
 
 if(BUILD_DAQ)
     add_library(daq_abc MODULE
@@ -248,7 +261,7 @@ if(BUILD_DAQ)
         "${CMAKE_CURRENT_BINARY_DIR}"
         "${DAQ_INCLUDE_DIR}"
     )
-    target_link_libraries(daq_abc PRIVATE abc_core)
+    target_link_libraries(daq_abc PRIVATE abc)
     set_target_properties(daq_abc PROPERTIES
         PREFIX ""
         OUTPUT_NAME "daq_abc"
@@ -256,7 +269,41 @@ if(BUILD_DAQ)
     install(TARGETS daq_abc LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}/abcip")
 endif()
 
-install(TARGETS abcip wire_demo node_demo RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(TARGETS abc
+    EXPORT abcipTargets
+    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+)
+install(TARGETS abcip wire_demo node_demo
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+)
+install(FILES
+    src/common/endpoint_node.h
+    src/common/net_endpoint.h
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/abcip"
+)
+
+install(EXPORT abcipTargets
+    FILE abcipTargets.cmake
+    NAMESPACE abcip::
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/abcip"
+)
+configure_package_config_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/abcipConfig.cmake.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/abcipConfig.cmake"
+    INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/abcip"
+)
+write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/abcipConfigVersion.cmake"
+    VERSION "${CMAKE_PROJECT_VERSION}"
+    COMPATIBILITY SameMajorVersion
+)
+install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/abcipConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/abcipConfigVersion.cmake"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/abcip"
+)
 
 enable_testing()
 find_program(BASH_EXECUTABLE bash)

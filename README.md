@@ -13,6 +13,28 @@ The DAQ module is built automatically when LibDAQ headers are available.  To
 disable it, configure with `-DENABLE_DAQ=OFF`.  To point CMake at a custom
 LibDAQ include directory, use `-DLIBDAQ_INCLUDE_DIR=/path/to/daq/include`.
 
+This also installs `libabc` plus the public endpoint headers:
+
+````
+    include/abcip/endpoint_node.h
+    include/abcip/net_endpoint.h
+````
+
+External CMake projects can link against the installed library with:
+
+````
+    find_package(abcip CONFIG REQUIRED)
+    target_link_libraries(my_app PRIVATE abcip::abc)
+````
+
+The `examples/` directory demonstrates building `wire_demo` and `node_demo`
+out of tree against an installed `libabc`:
+
+````
+    cmake -S examples -B examples-build -DCMAKE_PREFIX_PATH=/path/to/install
+    cmake --build examples-build
+````
+
 To run it, do this:
 
 abcip [options] < abc-file

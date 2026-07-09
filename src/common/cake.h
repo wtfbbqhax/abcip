@@ -34,6 +34,7 @@ public:
     void Restart(unsigned max = 8);
 
     void Store(const char* key, const char* val = "", bool sticky = false);
+    void Store(const std::string& key, const std::string& val, bool sticky = false);
     void Dump();
 
     void Reset();
@@ -67,4 +68,3 @@ private:
 };
 
 #endif
-

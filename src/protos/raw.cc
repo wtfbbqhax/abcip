@@ -46,9 +46,6 @@ const uint8_t* RawProtocol::GetHeader(
     Packet& p, uint32_t& len
 ) {
     return Protocol::GetHeader(p, len);
-    const string& s = p.cake.GetValue("hdr");
-    len = s.length();
-    return (const uint8_t*)s.data();
 }
 
 //-------------------------------------------------------------------------
@@ -69,4 +66,3 @@ void RawPimp::HelpBind (ostream& out) {
 }
 
 Pimp* RawProtocol::GetPimp () { return new RawPimp; }
-

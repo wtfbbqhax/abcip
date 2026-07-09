@@ -19,48 +19,24 @@
 //-------------------------------------------------------------------------
 // NetworkEndpoint: a wire-separated view of an AbcIp session
 //
-// Problem
-// -------
-// AbcIp owns two Pile instances (sa, sb) and two TcpProtocol objects that
-// are wired together via SetPeer().  When AbcIp::AtoB() runs, the TCP
-// sender immediately calls peer->Recv() in the same stack frame -- the
-// "wire" exists only as a conceptual boundary.
+// Encapsulates two EndpointNode objects (one per direction) and provides
+// the two-step generate/deliver API:
 //
-// NetworkEndpoint replaces that shortcut:
-//
-//   ┌──────────────────────────────────────────────────────┐
-//   │  NetworkEndpoint                                     │
-//   │                                                      │
-//   │  AbcIp session                                       │
-//   │   ├── Pile sa (TcpSender replaces TcpProtocol)      │
-//   │   └── Pile sb (TcpSender replaces TcpProtocol)      │
-//   │                                                      │
-//   │  TcpReceiver rx_b  <-- parses packets from sa       │
-//   │  TcpReceiver rx_a  <-- parses packets from sb       │
-//   └──────────────────────────────────────────────────────┘
-//
-// Workflow
-// --------
 //   NetworkEndpoint ep("eth:ip4:tcp");
 //
-//   // Send a SYN from a to b.  The returned buffer is a real wire packet.
-//   PacketBuf pkt = ep.AtoB("syn");
+//   auto syn = ep.AtoB("syn");      // generate wire bytes from a
+//   ep.DeliverToB(syn[0]);          // update b's TCP state from wire
 //
-//   // Route it through a (possibly real) channel.  Here we loop back:
-//   ep.DeliverToB(pkt.data(), pkt.size());
+//   auto synack = ep.BtoA("syn,ack");
+//   ep.DeliverToA(synack[0]);       // update a's TCP state from wire
 //
-//   // The b-side TcpSender now knows the remote ISN and will generate
-//   // a correct SYN-ACK when we call:
-//   pkt = ep.BtoA("syn,ack");
-//   ep.DeliverToA(pkt.data(), pkt.size());
+//   auto ack = ep.AtoB("ack");
+//   ep.DeliverToB(ack[0]);
 //
-//   // From here the session proceeds normally.
+// The DeliverTo* step can be replaced by any real transport -- socket,
+// pipe, shared memory. The bytes are complete wire-format Ethernet frames.
 //
-// The "deliver" step can be replaced by any real transport: write to a
-// raw socket, copy into another NetworkEndpoint, etc.
-//
-// Configuration is the same as for AbcIo/AbcIp -- use the Configure()
-// method or call SetConfig() before generating packets.
+// For a truly independent per-side object, use EndpointNode directly.
 //-------------------------------------------------------------------------
 
 #pragma once
@@ -69,15 +45,11 @@
 #include <string>
 #include <vector>
 
-// Opaque buffer for a single wire-format packet.
 using PacketBuf = std::vector<uint8_t>;
-
-class AbcIp;
-class TcpReceiver;
 
 class NetworkEndpoint {
 public:
-    // stk  -- protocol stack string, e.g. "eth:ip4:tcp"
+    // stk  -- protocol stack, e.g. "eth:ip4:tcp"
     // user -- user type (default "user")
     explicit NetworkEndpoint(
         const char* stk  = "eth:ip4:tcp",
@@ -85,50 +57,24 @@ public:
 
     ~NetworkEndpoint();
 
-    // ----------------------------------------------------------------
-    // Packet generation
-    //
-    // Each call generates the next packet in the given direction using
-    // the supplied .abc-style option string (e.g. "syn", "ack,len=64").
-    // Returns the complete wire-format bytes of all packets produced
-    // (including TCP segments and automatic ACK flushes).
-    //
-    // The returned vector may contain more than one packet when TCP
-    // segmentation (max=N) is in use; call DeliverToB/DeliverToA
-    // once per packet.
-    // ----------------------------------------------------------------
+    // Generate packets in the a->b direction.
     std::vector<PacketBuf> AtoB(const std::string& opts = "");
+
+    // Generate packets in the b->a direction.
     std::vector<PacketBuf> BtoA(const std::string& opts = "");
 
-    // ----------------------------------------------------------------
-    // Wire delivery
-    //
-    // Feed a received packet buffer to the appropriate side so that
-    // the TCP state machine is updated from the wire bytes.
-    //
-    // DeliverToB(pkt) -- packet sent by a, now arriving at b.
-    //                    Updates the sb-side TcpSender's peer state
-    //                    (i.e. the sa-side TcpSender's Recv).
-    //
-    // DeliverToA(pkt) -- packet sent by b, now arriving at a.
-    //                    Updates the sa-side TcpSender's peer state.
-    // ----------------------------------------------------------------
+    // Parse an incoming packet and update the b-side TCP state.
+    // Call this with each packet returned by AtoB() before calling BtoA().
     bool DeliverToB(const uint8_t* pkt, uint32_t len);
     bool DeliverToA(const uint8_t* pkt, uint32_t len);
 
-    // Convenience overloads for PacketBuf
-    bool DeliverToB(const PacketBuf& pkt)
-        { return DeliverToB(pkt.data(), (uint32_t)pkt.size()); }
-    bool DeliverToA(const PacketBuf& pkt)
-        { return DeliverToA(pkt.data(), (uint32_t)pkt.size()); }
+    bool DeliverToB(const PacketBuf& p)
+        { return DeliverToB(p.data(), (uint32_t)p.size()); }
+    bool DeliverToA(const PacketBuf& p)
+        { return DeliverToA(p.data(), (uint32_t)p.size()); }
 
-    // ----------------------------------------------------------------
-    // Configuration
-    //
-    // Apply an .abc-style config string before the next packet pair.
-    // Equivalent to a c() statement, e.g.:
-    //   ep.Configure("ip4:a=\"192.168.1.1\", tcp:b=80");
-    // ----------------------------------------------------------------
+    // Apply configuration to both sides (same syntax as a c() statement).
+    // e.g. ep.Configure("ip4:a=\"1.2.3.4\",ip4:b=\"5.6.7.8\",tcp:b=80");
     bool Configure(const std::string& opts);
 
 private:

@@ -34,6 +34,8 @@ using namespace std;
 // help for base level attributes
 
 static Field s_fields[] = {
+    { FT_CFG, "head", "s*", "set default header octets" },
+    { FT_CFG, "tail", "s*", "set default trailer octets" },
     { FT_PKT, "head", "s*", "set header octets" },
     { FT_PKT, "tail", "s*", "set trailer octets" },
     { FT_MAX, nullptr, nullptr, nullptr }
@@ -59,4 +61,3 @@ bool Pimp::Validate (
 
     return Field::Validate(s_fields, ft, key, val);
 }
-

@@ -1,0 +1,14 @@
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/generate_prototool_headers.dir
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_proto_obj.dir
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc_common_obj.dir
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abc.dir
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/abcip.dir
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/wire_demo.dir
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/node_demo.dir
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/test.dir
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/edit_cache.dir
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/rebuild_cache.dir
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/list_install_components.dir
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/install.dir
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/install/local.dir
+/Users/viroemer/co/wtfbbqhax/abcip/build/CMakeFiles/install/strip.dir

@@ -109,6 +109,13 @@ void Cake::Store (const char* key, const char* val, bool icky) {
     a.SetSticky(icky);
 }
 
+void Cake::Store (const string& key, const string& val, bool icky) {
+    AttributeMap& m = my->attribs[my->layer];
+    Attribute& a = m[key];
+    a.Set(val);
+    a.SetSticky(icky);
+}
+
 void Cake::Dump () {
     for ( unsigned i = MIN; i <= my->max; i++ ) {
         AttributeMap::iterator it;
@@ -232,4 +239,3 @@ double Cake::GetReal (const char* s, double dflt) {
 }
 
 Cake* cake = nullptr;
-

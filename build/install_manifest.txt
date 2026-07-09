@@ -1,0 +1,11 @@
+/usr/local/lib/libabc.0.dylib
+/usr/local/lib/libabc.dylib
+/usr/local/bin/abcip
+/usr/local/bin/wire_demo
+/usr/local/bin/node_demo
+/usr/local/include/abcip/endpoint_node.h
+/usr/local/include/abcip/net_endpoint.h
+/usr/local/lib/cmake/abcip/abcipTargets.cmake
+/usr/local/lib/cmake/abcip/abcipTargets-debug.cmake
+/usr/local/lib/cmake/abcip/abcipConfig.cmake
+/usr/local/lib/cmake/abcip/abcipConfigVersion.cmake

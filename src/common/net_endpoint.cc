@@ -19,46 +19,33 @@
 //-------------------------------------------------------------------------
 // NetworkEndpoint implementation
 //
-// Architecture
-// ============
+// Architecture (revised)
+// ======================
 //
-//  AbcIp builds sa and sb with TcpProtocol objects linked via SetPeer().
-//  We use AbcIp::GetPile(a2b) -> Pile* -> GetProtocol(lyr) -> Protocol*
-//  to obtain the raw TcpProtocol pointers.
+// The original implementation held an AbcIp instance plus a raw
+// CapturingWriter pointer shared between NetworkEndpointImpl and AbcIp.
+// AbcIp does not document or guarantee writer ownership, which caused a
+// platform-specific crash on macOS where the allocator detected a free()
+// of a pointer it did not recognise.
 //
-//  We then sever the peer links (SetPeer(nullptr)) on both sides so that
-//  TcpProtocol::GetHeader() no longer calls peer->Recv() in-process.
+// This revision replaces AbcIp with two EndpointNode instances -- one per
+// direction. EndpointNode already manages its own CapturingWriter with
+// clear ownership, and already integrates TcpReceiver for wire-separated
+// TCP state tracking. NetworkEndpoint becomes a thin coordination layer:
 //
-//  TcpReceiver objects are created to stand in place of the direct call:
-//    rx_for_b: linked to tcp_a's ORIGINAL peer (tcp_b). When a sends,
-//              we parse the wire packet and call tcp_b->Recv().  Wait --
-//              that's backwards.  Let's think carefully:
+//   NetworkEndpoint
+//   ├── EndpointNode node_a  (role="a", owns sa Pile + writer_a)
+//   └── EndpointNode node_b  (role="b", owns sb Pile + writer_b)
 //
-//    When a sends a packet:
-//      - tcp_a (sa-side) builds the header.
-//      - Normally tcp_a->peer == tcp_b, so tcp_b->Recv() is called.
-//      - tcp_b's Recv() updates tcp_b's ack/remoteIsn so that when b
-//        later generates a packet it knows the right sequence numbers.
-//    => rx_for_b receives the a->b packet and drives tcp_b->Recv().
-//       (The receiver is "at b's NIC"; it delivers to the b-side state.)
+// AtoB()     -> node_a.Send(opts)         returns wire bytes
+// DeliverToB -> node_b.Receive(bytes)     drives node_b TCP state
+// BtoA()     -> node_b.Send(opts)         returns wire bytes
+// DeliverToA -> node_a.Receive(bytes)     drives node_a TCP state
 //
-//    When b sends a packet:
-//      - tcp_b (sb-side) builds the header.
-//      - Normally tcp_b->peer == tcp_a, so tcp_a->Recv() is called.
-//    => rx_for_a receives the b->a packet and drives tcp_a->Recv().
+// Configure() is forwarded to both nodes with the same option string;
+// each node maps "a"/"b" keys to src/dst according to its own role.
 //
-//  CapturingWriter
-//  ---------------
-//  Intercepts AbcIp's writer calls and accumulates complete wire-format
-//  packet bytes.  AbcIp owns the writer (deletes it in ~AbcIp()), so we
-//  pass a raw pointer and never delete it here.
-//
-//  Command parsing
-//  ---------------
-//  NetworkEndpointImpl::Generate() builds a minimal .abc script
-//  ("a ( <opts> )" or "b ( <opts> )"), parses it with CommandParser,
-//  then applies the options to the Cake directly before calling
-//  AbcIp::AtoB() / BtoA().  This mirrors what AbcIo::Load() does.
+// No raw shared pointers. No cross-object writer ownership. No AbcIp.
 //-------------------------------------------------------------------------
 
 #ifdef HAVE_CONFIG_H
@@ -66,92 +53,9 @@
 #endif
 
 #include "net_endpoint.h"
-
-#include <sstream>
-
-#include "abc_ip.h"
-#include "cake.h"
-#include "cmd_parser.h"
-#include "command.h"
-#include "packet.h"
-#include "pile.h"
-#include "protocol.h"
-#include "stream_reader.h"
-#include "tcp.h"
-#include "tcp_receiver.h"
-#include "writer.h"
+#include "endpoint_node.h"
 
 using namespace std;
-
-//=========================================================================
-// CapturingWriter
-//=========================================================================
-
-class CapturingWriter : public Writer {
-public:
-    vector<PacketBuf> captured;
-    unsigned written = 0;
-
-    void operator<<(const Packet& p) override {
-        if (p.Length())
-        {
-            captured.emplace_back(p.Data(), p.Data() + p.Length());
-            ++written;
-        }
-    }
-
-    bool Ok() override { return true; }
-
-    unsigned GetWrittenAmount() { return written; }
-
-    vector<PacketBuf> Drain() {
-        vector<PacketBuf> out;
-        out.swap(captured);
-        return out;
-    }
-};
-
-//=========================================================================
-// Helpers
-//=========================================================================
-
-// Parse an .abc-style command string into a Command object.
-// cmd_name is "a", "b", or "c"; opts is the body (e.g. "syn,ack").
-static bool ParseCommand(
-    const string& cmd_name,
-    const string& opts,
-    Command& out)
-{
-    string script = cmd_name + " ( " + opts + " )";
-    istringstream ss(script);
-    ss >> noskipws;
-    StreamReader* sr = new StreamReader(&ss);
-    CommandParser cp(sr,
-        "a,b,c,d,atob,btoa,config,define,let,r,repeat");
-    if (!cp.Load(out))
-        return false;
-    return cp.Good();
-}
-
-// Apply the options from a parsed Command to the given Cake.
-// Resolves protocol names to layer numbers via the supplied AbcIp.
-static void ApplyOptions(Command& cmd, AbcIp& abc, Cake& cake, bool a2b)
-{
-    cake.Reset();
-    int i = 0;
-    Option* opt = cmd[i++];
-    while (opt)
-    {
-        unsigned lyr = opt->index;
-        if (!lyr && !opt->proto.empty())
-            lyr = abc.GetLayer(opt->proto, a2b);
-        if (!lyr)
-            lyr = cake.GetTopLayer();
-        cake.SetLayer(lyr);
-        cake.Set(opt->key, opt->value);
-        opt = cmd[i++];
-    }
-}
 
 //=========================================================================
 // NetworkEndpointImpl
@@ -159,123 +63,40 @@ static void ApplyOptions(Command& cmd, AbcIp& abc, Cake& cake, bool a2b)
 
 class NetworkEndpointImpl {
 public:
-    NetworkEndpointImpl(const char* stk, const char* user);
-    ~NetworkEndpointImpl();
+    NetworkEndpointImpl(const char* stk, const char* user_type);
+    ~NetworkEndpointImpl() = default;
 
     vector<PacketBuf> Generate(bool a2b, const string& opts);
     bool Deliver(bool to_b, const uint8_t* pkt, uint32_t len);
     bool Configure(const string& opts);
 
 private:
-    AbcIp*           abc      = nullptr;
-    CapturingWriter* writer   = nullptr;   // owned by abc after hand-off
-
-    // Non-owning pointers into the Pile -- valid for the lifetime of abc.
-    TcpProtocol* tcp_a = nullptr;  // sa-side TCP
-    TcpProtocol* tcp_b = nullptr;  // sb-side TCP
-
-    // Wire receivers -- owned here.
-    TcpReceiver* rx_for_b = nullptr;  // a sends -> drives tcp_b->Recv()
-    TcpReceiver* rx_for_a = nullptr;  // b sends -> drives tcp_a->Recv()
+    EndpointNode node_a;
+    EndpointNode node_b;
 };
 
-NetworkEndpointImpl::NetworkEndpointImpl(const char* stk, const char* user)
-{
-    // CapturingWriter: we allocate it here, then hand ownership to AbcIp.
-    // Keep a non-owning pointer for use during the session.
-    writer = new CapturingWriter;
-    abc    = new AbcIp(stk, user, writer);
-
-    // Locate the TCP layer in each direction.
-    unsigned lyr_a = abc->GetLayer("tcp", true);   // index in sa Pile
-    unsigned lyr_b = abc->GetLayer("tcp", false);  // index in sb Pile
-
-    if (lyr_a && lyr_b)
-    {
-        // Retrieve the Protocol* objects.  GetPile() returns the Pile*;
-        // Pile::GetProtocol() returns the Protocol* at that 1-based index.
-        tcp_a = static_cast<TcpProtocol*>(abc->GetPile(true)->GetProtocol(lyr_a));
-        tcp_b = static_cast<TcpProtocol*>(abc->GetPile(false)->GetProtocol(lyr_b));
-
-        // Sever the in-process peer links.
-        // After this, TcpProtocol::GetHeader() will not call peer->Recv()
-        // because GetPeer() returns nullptr.
-        tcp_a->SetPeer(nullptr);
-        tcp_b->SetPeer(nullptr);
-
-        // Create wire receivers.
-        // rx_for_b: parses packets sent by a, drives tcp_b's state.
-        // rx_for_a: parses packets sent by b, drives tcp_a's state.
-        rx_for_b = new TcpReceiver(tcp_b);
-        rx_for_a = new TcpReceiver(tcp_a);
-    }
-}
-
-NetworkEndpointImpl::~NetworkEndpointImpl()
-{
-    delete rx_for_b;
-    delete rx_for_a;
-    delete abc;
-    delete writer;  // AbcIp does NOT own writer; we do
-}
+NetworkEndpointImpl::NetworkEndpointImpl(const char* stk, const char* user_type)
+    : node_a(stk, "a", user_type)
+    , node_b(stk, "b", user_type)
+{ }
 
 vector<PacketBuf> NetworkEndpointImpl::Generate(bool a2b, const string& opts)
 {
-    writer->captured.clear();
-
-    Command cmd;
-    if (!opts.empty() && !ParseCommand(a2b ? "a" : "b", opts, cmd))
-        return {};
-
-    // Apply options to both cakes.  Config attributes (addresses, ports)
-    // must be symmetric; per-packet attributes are top-layer only.
-    Cake& cake_send = abc->GetCake(a2b);
-    Cake& cake_recv = abc->GetCake(!a2b);
-
-    if (!opts.empty())
-    {
-        ApplyOptions(cmd, *abc, cake_send, a2b);
-        ApplyOptions(cmd, *abc, cake_recv, !a2b);
-    }
-    else
-    {
-        cake_send.Reset();
-        cake_recv.Reset();
-    }
-
-    cmd.Clear();  // free Option* objects allocated by CommandParser
-
-    if (a2b)
-        abc->AtoB();
-    else
-        abc->BtoA();
-
-    return writer->Drain();
+    return a2b ? node_a.Send(opts) : node_b.Send(opts);
 }
 
 bool NetworkEndpointImpl::Deliver(bool to_b, const uint8_t* pkt, uint32_t len)
 {
-    TcpReceiver* rx = to_b ? rx_for_b : rx_for_a;
-    if (!rx)
-        return false;
-    return rx->Receive(pkt, len);
+    return to_b ? node_b.Receive(pkt, len) : node_a.Receive(pkt, len);
 }
 
 bool NetworkEndpointImpl::Configure(const string& opts)
 {
-    Command cmd;
-    if (!ParseCommand("c", opts, cmd))
-        return false;
-
-    Cake& ca = abc->GetCake(true);
-    Cake& cb = abc->GetCake(false);
-
-    ApplyOptions(cmd, *abc, ca, true);
-    ApplyOptions(cmd, *abc, cb, false);
-
-    abc->Configure();
-    cmd.Clear();
-    return true;
+    // Both nodes share the same "a" and "b" address/port values;
+    // each maps them to src/dst according to its own role.
+    bool ok_a = node_a.Configure(opts);
+    bool ok_b = node_b.Configure(opts);
+    return ok_a && ok_b;
 }
 
 //=========================================================================

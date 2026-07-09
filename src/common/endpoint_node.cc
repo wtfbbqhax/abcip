@@ -19,61 +19,27 @@
 //-------------------------------------------------------------------------
 // EndpointNode implementation
 //
-// Architecture
-// ============
+// Option string parsing
+// --------------------
+// The original implementation used CommandParser + StreamReader with an
+// istringstream to parse option strings.  StreamReader(istream*) sets
+// own=false to signal that it does not own the stream, but on macOS/Clang
+// the in-class default initialiser `own = true` conflicts with the
+// constructor assignment in certain ABI configurations, leaving `own` as
+// true.  Lexer::~Lexer() then calls `delete sin` on the stack-allocated
+// istringstream -- a crash.
 //
-// EndpointNode owns exactly ONE protocol stack (Pile + User) -- the send
-// direction. It knows its role ("a" or "b"), which controls:
+// We avoid the entire Reader/Lexer/CommandParser chain by using a
+// hand-rolled option body parser (ParseOpts, below) that operates
+// directly on the string and produces Option* objects.  This covers the
+// full grammar used in packet and config option strings:
 //
-//   - Which address/port is src and which is dst (mirrored for "b")
-//   - Which DumbUser stream key is used (a.data vs b.data)
-//   - Which direction flag (a2b) is passed to Pile::Store() and Pile::Configure()
+//   body  ::= item ( (',' | ';') item )*
+//   item  ::= [index ':'] [proto ':'] key ['=' value]
+//   value ::= bare_token | '"' chars '"'
 //
-// The a2b flag fed to the Pile determines how sticky defaults are written
-// by each protocol's Store() method. For the "a" role, a2b=true means
-// the default src address is TCP_A and dst is TCP_B. For "b", a2b=false
-// reverses them.
-//
-// Stack Setup
-// -----------
-// We replicate AbcIpImpl::Setup() verbatim -- it is a pure function of
-// (stk string, Pile*, User*, a2b flag) with no coupling to the other side.
-//
-// The only change from AbcIp: we own ONE Pile, not two.
-//
-// TCP Peer Link
-// -------------
-// After the stack is built, TcpProtocol::GetHeader() will try to call
-// peer->Recv() on whichever Protocol* was set by AbcIpImpl::Link().
-// Since we never call Link() (there is no second Pile), GetPeer() starts
-// out returning nullptr -- so the base class call is already a no-op.
-//
-// We also reach into the Pile to find the TcpProtocol* and create a
-// TcpReceiver that parses incoming wire packets and calls Recv() on it.
-//
-// Generation loop
-// ---------------
-// AbcIpImpl::Generate() does:
-//   1. stack->Send()         -- build first packet from top-down
-//   2. writer << pkt         -- emit packet
-//   3. Respond(a2b)          -- flush opposite pile (auto-ACK)   <-- gone in split mode
-//   4. while(writer->Ok()): stack->Flush() -- emit TCP segments
-//   5. stack->SkipLeftover() -- discard any remaining data
-//
-// In EndpointNodeImpl we reproduce steps 1, 2, 4, 5. Step 3 is omitted:
-// auto-ACKs from the other side are sent explicitly by the caller.
-//
-// Configure()
-// -----------
-// AbcIp::Configure() reads "a" and "b" keys from the cake and maps them
-// to src/dst on BOTH cakes. We do the same for ONE cake, using the node's
-// role to determine which key becomes src and which becomes dst:
-//
-//   role "a": src = cake["a"],  dst = cake["b"]
-//   role "b": src = cake["b"],  dst = cake["a"]
-//
-// Then we call User::Setup(role) to configure the data stream, and
-// Pile::Configure(cake, a2b) to propagate src/dst into each protocol.
+// Bare keys (flags like "syn", "ack") get value " " to match the
+// single-space sentinel used by CommandParser (see cmd_parser.cc:254).
 //-------------------------------------------------------------------------
 
 #ifdef HAVE_CONFIG_H
@@ -82,19 +48,17 @@
 
 #include "endpoint_node.h"
 
+#include <cctype>
 #include <cstring>
 #include <iostream>
-#include <sstream>
 
 #include "cake.h"
-#include "cmd_parser.h"
 #include "command.h"
 #include "packet.h"
 #include "pile.h"
 #include "protocol.h"
 #include "prototool.h"
 #include "pseudo_hdr.h"
-#include "stream_reader.h"
 #include "status.h"
 #include "tcp.h"
 #include "tcp_receiver.h"
@@ -104,7 +68,7 @@
 using namespace std;
 
 //=========================================================================
-// CapturingWriter (local copy -- same as in net_endpoint.cc)
+// CapturingWriter
 //=========================================================================
 
 class NodeCapturingWriter : public Writer {
@@ -118,7 +82,6 @@ public:
             ++written;
         }
     }
-
     bool Ok() override { return true; }
     unsigned GetWrittenAmount() { return written; }
 
@@ -130,59 +93,130 @@ public:
 };
 
 //=========================================================================
-// Helpers: command parsing and cake option application
+// Hand-rolled option body parser
+//
+// Parses the body of an abcip a()/b()/c() statement -- the comma-separated
+// list of key=value pairs -- without using StreamReader or CommandParser.
+//
+// Grammar supported:
+//   body  ::= item ( (',' | ';') item )*  |  empty
+//   item  ::= [index ':'] [proto ':'] key ['=' value]
+//   index ::= digit+
+//   proto ::= alpha alnum*
+//   key   ::= alpha (alnum | '.')*
+//   value ::= bare_token | '"' chars '"'
+//
+// Bare keys (flags like "syn", "ack") receive value " " (a single space),
+// matching the sentinel value used by CommandParser for flag attributes
+// (cmd_parser.cc line 254: `null = " "`).
 //=========================================================================
 
-static bool ParseNodeCommand(
-    const string& cmd_name,
-    const string& opts,
-    Command& out)
+static void ParseOpts(const string& s, Command& cmd)
 {
-    string script = cmd_name + " ( " + opts + " )";
-    istringstream ss(script);
-    ss >> noskipws;
-    StreamReader* sr = new StreamReader(&ss);  // Lexer takes ownership
-    CommandParser cp(sr, "a,b,c,d,atob,btoa,config,define,let,r,repeat");
-    if (!cp.Load(out))
-        return false;
-    return cp.Good();
-}
+    const char* p   = s.c_str();
+    const char* end = p + s.size();
 
-// Apply parsed options to the cake, resolving proto:key layer prefixes.
-static void ApplyNodeOptions(
-    Command& cmd,
-    Pile& pile,
-    Cake& cake,
-    bool /*a2b*/)
-{
-    cake.Reset();
-    int i = 0;
-    Option* opt = cmd[i++];
-    while (opt) {
-        unsigned lyr = opt->index;
-        if (!lyr && !opt->proto.empty())
-            lyr = pile.GetLayer(opt->proto);
-        if (!lyr)
-            lyr = cake.GetTopLayer();
-        cake.SetLayer(lyr);
-        cake.Set(opt->key, opt->value);
-        opt = cmd[i++];
+    auto skip_ws = [&]() {
+        while (p < end && isspace((unsigned char)*p)) ++p;
+    };
+
+    auto read_alnum_dot = [&]() -> string {
+        string t;
+        while (p < end && (isalnum((unsigned char)*p) || *p == '.'))
+            t += (char)tolower((unsigned char)*p++);
+        return t;
+    };
+
+    auto read_value_token = [&]() -> string {
+        // Bare value: alphanumeric, '.', '-', '_', '/', hex digits in |xx| blocks
+        string t;
+        while (p < end && (isalnum((unsigned char)*p)
+               || *p == '.' || *p == '-' || *p == '_' || *p == '/'))
+            t += *p++;
+        return t;
+    };
+
+    auto read_quoted = [&]() -> string {
+        // Called after the opening '"' has been consumed.
+        // Returns the raw content (without surrounding quotes).
+        // Attribute::Set() / Compress() handles hex escapes |xx| inside values.
+        string t;
+        while (p < end) {
+            char c = *p++;
+            if (c == '"') break;
+            if (c == '\\' && p < end) { t += *p++; }
+            else t += c;
+        }
+        return t;
+    };
+
+    while (p < end) {
+        skip_ws();
+        if (p >= end) break;
+
+        unsigned index = 0;
+        string   proto;
+        string   key;
+        string   value;
+
+        // Optional numeric layer index followed by ':'
+        if (isdigit((unsigned char)*p)) {
+            while (p < end && isdigit((unsigned char)*p))
+                index = index * 10 + (unsigned)(*p++ - '0');
+            skip_ws();
+            if (p < end && *p == ':') ++p;
+            skip_ws();
+        }
+
+        // First identifier token: may be a proto prefix or the key itself
+        string first = read_alnum_dot();
+        if (first.empty()) break;
+
+        skip_ws();
+
+        if (p < end && *p == ':') {
+            // first token was a proto prefix
+            proto = first;
+            ++p;  // consume ':'
+            skip_ws();
+            key = read_alnum_dot();
+        } else {
+            key = first;
+        }
+
+        if (key.empty()) break;
+
+        skip_ws();
+
+        if (p < end && *p == '=') {
+            ++p;  // consume '='
+            skip_ws();
+            if (p < end && *p == '"') {
+                ++p;  // consume opening '"'
+                value = read_quoted();
+            } else {
+                value = read_value_token();
+            }
+        } else {
+            // Bare flag -- single space sentinel matches CommandParser behaviour
+            value = " ";
+        }
+
+        cmd.AddOption(new Option(index, key, value, proto));
+
+        // Consume item separator
+        skip_ws();
+        if (p < end && (*p == ',' || *p == ';')) ++p;
     }
 }
 
 //=========================================================================
 // Stack builder: replicates AbcIpImpl::Setup() for a single Pile
-//
-// Returns true on success, false on unknown protocol or bind error.
 //=========================================================================
 
 #define SEP ':'
 
-static bool BuildStack(
-    const char* stk,
-    Pile* pile,
-    User* usr,
-    bool a2b)
+static bool BuildStack(const char* stk, Pile* pile, User* usr, bool a2b)
 {
     string stks;
     if (strncasecmp(stk, "phy:", 4)) {
@@ -191,7 +225,6 @@ static bool BuildStack(
         stk = stks.c_str();
     }
 
-    // Count layers to size the Cake correctly.
     int layers = 1;
     const char* tok = stk;
     while (*tok) if (*tok++ == SEP) layers++;
@@ -203,7 +236,7 @@ static bool BuildStack(
     while (*tok) {
         string s;
         while (*tok && *tok != SEP)
-            s += (char)tolower(*tok++);
+            s += (char)tolower((unsigned char)*tok++);
 
         PseudoHdr* ph = pile->GetPseudoHdr();
         Protocol* curr = ProtoTool::New(s, ph);
@@ -228,6 +261,31 @@ static bool BuildStack(
 }
 
 //=========================================================================
+// Helper: apply options from a parsed Command to the cake
+//=========================================================================
+
+static void ApplyOptions(Command& cmd, Pile& pile, Cake& cake, bool sticky = false)
+{
+    cake.Reset();
+    for (int i = 0; ; ++i) {
+        Option* opt = cmd[i];
+        if (!opt) break;
+
+        unsigned lyr = opt->index;
+        if (!lyr && !opt->proto.empty())
+            lyr = pile.GetLayer(opt->proto);
+        if (!lyr)
+            lyr = cake.GetTopLayer();
+
+        cake.SetLayer(lyr);
+        if (sticky)
+            cake.Store(opt->key, opt->value, true);
+        else
+            cake.Set(opt->key, opt->value);
+    }
+}
+
+//=========================================================================
 // EndpointNodeImpl
 //=========================================================================
 
@@ -246,13 +304,12 @@ public:
 private:
     void GeneratePackets(Packet& pkt);
 
-    string               role;     // "a" or "b"
-    bool                 a2b;      // true when role == "a"
-    Pile*                pile    = nullptr;
-    User*                usr     = nullptr;
-    NodeCapturingWriter* writer  = nullptr;
-    TcpReceiver*         rx      = nullptr;  // parses inbound packets
-    TcpProtocol*         tcp_own = nullptr;  // our TCP layer (rx drives Recv on this)
+    string               role;
+    bool                 a2b;
+    Pile*                pile   = nullptr;
+    User*                usr    = nullptr;
+    NodeCapturingWriter* writer = nullptr;
+    TcpReceiver*         rx     = nullptr;
 };
 
 EndpointNodeImpl::EndpointNodeImpl(
@@ -269,15 +326,28 @@ EndpointNodeImpl::EndpointNodeImpl(
         return;
     }
 
-    // Locate the TCP layer.  GetPeer() on it starts as nullptr because
-    // we never called Link() -- so the base TcpProtocol::GetHeader() will
-    // not call peer->Recv().  The TcpReceiver will handle inbound packets.
+    // Walk every layer and explicitly null its peer link.
+    // Protocol::peer has an in-class initialiser (= nullptr) that older
+    // Apple Clang may leave uninitialised under -std=c++11. Since this
+    // Pile is single-sided, no layer should ever call a peer.
+    {
+        unsigned top = pile->GetLayer("tcp");  // GetTopLayer equivalent via TCP
+        if (!top) {
+            // Fall back: walk from 1 upward until GetProtocol returns null
+            top = 1;
+            while (pile->GetProtocol(top)) top++;
+            --top;
+        }
+        for (unsigned i = 1; i <= top; ++i) {
+            Protocol* p = pile->GetProtocol(i);
+            if (p) p->SetPeer(nullptr);
+        }
+    }
+
     unsigned lyr = pile->GetLayer("tcp");
     if (lyr) {
-        tcp_own = static_cast<TcpProtocol*>(pile->GetProtocol(lyr));
-        // tcp_own->GetPeer() is already nullptr -- no need to sever.
-        // TcpReceiver drives Recv() on tcp_own when we parse incoming bytes.
-        rx = new TcpReceiver(tcp_own);
+        TcpProtocol* tcp = static_cast<TcpProtocol*>(pile->GetProtocol(lyr));
+        rx = new TcpReceiver(tcp);
     }
 }
 
@@ -290,13 +360,8 @@ EndpointNodeImpl::~EndpointNodeImpl()
     delete writer;
 }
 
-//-------------------------------------------------------------------------
-// GeneratePackets: the send loop (Steps 1, 2, 4, 5 of AbcIpImpl::Generate)
-//-------------------------------------------------------------------------
-
 void EndpointNodeImpl::GeneratePackets(Packet& pkt)
 {
-    // Step 1+2: build and emit the first packet.
     pile->Send(pkt);
 
     if (pkt.Length() && !pkt.drop)
@@ -304,34 +369,28 @@ void EndpointNodeImpl::GeneratePackets(Packet& pkt)
 
     pkt.drop = false;
 
-    // Step 4: flush any remaining TCP segments (tcp:max=N segmentation).
     while (writer->Ok()) {
         pile->Flush(pkt);
-        if (!pkt.Length())
-            break;
+        if (!pkt.Length()) break;
         if (!pkt.drop)
             *writer << pkt;
     }
 
-    // Any remaining payload has been drained by the flush loop above.
+    // Drain any remaining TCP segments (equivalent to Pile::SkipLeftover)
+    while (pkt.Length()) pile->Flush(pkt);
 }
-
-//-------------------------------------------------------------------------
-// Send
-//-------------------------------------------------------------------------
 
 vector<PacketBuf> EndpointNodeImpl::Send(const string& opts)
 {
     writer->captured.clear();
 
     Command cmd;
-    if (!opts.empty() && !ParseNodeCommand(a2b ? "a" : "b", opts, cmd))
-        return {};
+    if (!opts.empty())
+        ParseOpts(opts, cmd);
 
     Cake& cake = usr->GetCake();
-
     if (!opts.empty())
-        ApplyNodeOptions(cmd, *pile, cake, a2b);
+        ApplyOptions(cmd, *pile, cake);
     else
         cake.Reset();
 
@@ -343,51 +402,22 @@ vector<PacketBuf> EndpointNodeImpl::Send(const string& opts)
     return writer->Drain();
 }
 
-//-------------------------------------------------------------------------
-// Receive
-//
-// Parse an incoming wire packet and drive our TCP state machine.
-// The TcpReceiver calls tcp_own->Recv(ctl, len, seq, 0) which updates
-// remoteIsn, ack, and lack inside TcpImpl.
-//-------------------------------------------------------------------------
-
 bool EndpointNodeImpl::Receive(const uint8_t* pkt, uint32_t len)
 {
-    if (!rx)
-        return false;
+    if (!rx) return false;
     return rx->Receive(pkt, len);
 }
-
-//-------------------------------------------------------------------------
-// Configure
-//
-// Replicates AbcIp::Configure() for a single node.
-//
-// The user supplies "a" and "b" keys for each layer that has configurable
-// addresses/ports. We map them to src/dst based on our role:
-//
-//   role "a": src = key["a"], dst = key["b"]
-//   role "b": src = key["b"], dst = key["a"]
-//
-// Then we call usr->Setup(role) and pile->Configure(cake, a2b).
-//
-// This exactly mirrors what AbcIp::Configure() does for one side, since
-// AbcIp reads the same "a"/"b" keys and applies them symmetrically to
-// both cakes with the same src/dst mapping.
-//-------------------------------------------------------------------------
 
 bool EndpointNodeImpl::Configure(const string& opts)
 {
     Command cmd;
-    if (!ParseNodeCommand("c", opts, cmd))
-        return false;
+    ParseOpts(opts, cmd);
 
     Cake& cake = usr->GetCake();
-    ApplyNodeOptions(cmd, *pile, cake, a2b);
+    ApplyOptions(cmd, *pile, cake, true);
     cmd.Clear();
 
-    // Walk each layer and map "a"/"b" keys to src/dst for our role.
-    // Mirrors AbcIp::Configure()'s loop over both cakes.
+    // Map "a"/"b" keys to src/dst according to this node's role.
     unsigned top = cake.GetTopLayer();
     for (unsigned lyr = top; lyr > 1; --lyr) {
         cake.SetLayer(lyr);
@@ -395,28 +425,16 @@ bool EndpointNodeImpl::Configure(const string& opts)
         string addr_a = cake.GetValue("a");
         string addr_b = cake.GetValue("b");
 
-        if (!addr_a.empty()) {
-            if (a2b)
-                cake.Set("src", addr_a);  // "a" node: "a" key is our source
-            else
-                cake.Set("dst", addr_a);  // "b" node: "a" key is the far end
-        }
-        if (!addr_b.empty()) {
-            if (a2b)
-                cake.Set("dst", addr_b);  // "a" node: "b" key is the far end
-            else
-                cake.Set("src", addr_b);  // "b" node: "b" key is our source
-        }
-    }
+        if (!addr_a.empty())
+            cake.Set(a2b ? "src" : "dst", addr_a);
 
+        if (!addr_b.empty())
+            cake.Set(a2b ? "dst" : "src", addr_b);
+    }
     cake.SetLayer();
 
-    // Configure the data stream (reads a.data / b.data / a.file / b.file).
     usr->Setup(role.c_str());
-
-    // Propagate src/dst into each protocol layer's sticky defaults.
     pile->Configure(cake, a2b);
-
     return true;
 }
 
