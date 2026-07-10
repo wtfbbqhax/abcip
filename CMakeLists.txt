@@ -214,20 +214,33 @@ add_library(abc SHARED
     $<TARGET_OBJECTS:abc_proto_obj>
     $<TARGET_OBJECTS:abc_common_obj>
 )
+add_library(abc_static STATIC
+    $<TARGET_OBJECTS:abc_proto_obj>
+    $<TARGET_OBJECTS:abc_common_obj>
+)
 add_library(abcip::abc ALIAS abc)
+add_library(abcip::abc_static ALIAS abc_static)
 set_target_properties(abc PROPERTIES
     OUTPUT_NAME abc
     SOVERSION 0
 )
-target_include_directories(abc
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/common>
-        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/abcip>
-    PRIVATE
-        "${CMAKE_CURRENT_BINARY_DIR}"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/protos"
+set_target_properties(abc_static PROPERTIES
+    OUTPUT_NAME abc
 )
-target_link_libraries(abc PRIVATE abcip_warnings)
+foreach(target abc abc_static)
+    target_include_directories(${target}
+        PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/common>
+            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/abcip>
+        PRIVATE
+            "${CMAKE_CURRENT_BINARY_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/protos"
+    )
+endforeach()
+if(ENABLE_ADDRESS_SANITIZER)
+    target_link_options(abc PRIVATE -fsanitize=address)
+    target_link_options(abc_static INTERFACE -fsanitize=address)
+endif()
 
 add_executable(abcip
     src/app/main.cc
@@ -281,7 +294,7 @@ if(BUILD_DAQ)
     install(TARGETS daq_abc LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}/abcip")
 endif()
 
-install(TARGETS abc
+install(TARGETS abc abc_static
     EXPORT abcipTargets
     LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
