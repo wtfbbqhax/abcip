@@ -70,6 +70,7 @@
 #include <deque>
 #include <map>
 #include <sstream>
+#include <utility>   // std::move
 
 using namespace std;
 
@@ -140,17 +141,6 @@ static const uint8_t* StripL2(const uint8_t* frame, uint32_t len, uint32_t& ip_l
     static constexpr uint16_t ET_IP4  = 0x0800;
     static constexpr uint16_t ET_IP6  = 0x86DD;
     static constexpr uint16_t ET_VLAN = 0x8100;
-
-    // DLT_NULL / loopback style frames carry a 4-byte address-family
-    // prefix before the IP header.  The exact family encoding is
-    // platform-specific, so validate by looking for IPv4/IPv6 at offset 4.
-    if (len >= 4 + 20) {
-        uint8_t version = (frame[4] >> 4) & 0xF;
-        if (version == 4 || version == 6) {
-            ip_len = len - 4;
-            return frame + 4;
-        }
-    }
 
     if (len < 14) return nullptr;
     const uint8_t* p   = frame + 12;
@@ -353,13 +343,16 @@ static vector<RawCmd> ParseScript(const string& script)
 // (a, b) FlowProgram pair.  This is the shared core used by both the
 // single-session ProgramCompiler and the multi-session MultiCompiler.
 //
+// Forward declaration: parses c() bodies into role ports (defined below).
+static void ParseConfig(const std::string& body,
+                        uint16_t& a_port, uint16_t& b_port);
+
 // Only 'a' and 'b' commands produce steps; 'c' and 'd' are ignored here
 // (config and define are handled by the caller).
 static bool CompileCommands(
     const vector<RawCmd>& cmds,
     FlowProgram& a_out,
     FlowProgram& b_out,
-    uint16_t listen_port,
     uint8_t  proto)
 {
     a_out.Clear();
@@ -390,7 +383,10 @@ static bool CompileCommands(
         if (mark_listen) {
             s.kind           = StepKind::Listen;
             s.match.listen   = true;
-            s.match.dst_port = listen_port;
+            // dst_port is left unset (0) here; the caller stamps the real
+            // listen port derived from the script's c() command.  A LISTEN
+            // step with dst_port==0 matches proto only (see FlowMatch).
+            s.match.dst_port = 0;
         } else {
             s.kind         = StepKind::Receive;
             s.match.listen = false;
@@ -418,12 +414,43 @@ bool ProgramCompiler::Compile(
     const string& script,
     FlowProgram& client_out,
     FlowProgram& server_out,
-    uint16_t listen_port,
     uint8_t  proto)
 {
     vector<RawCmd> cmds = ParseScript(script);
     if (cmds.empty()) return false;
-    return CompileCommands(cmds, client_out, server_out, listen_port, proto);
+
+    // Derive the flow's ports from c() commands in the script.  The listen
+    // port is the LISTENING role's port: if a connects, b listens => b's
+    // port; if b connects, a listens => a's port.
+    uint16_t a_port = 0, b_port = 0;
+    for (const RawCmd& c : cmds)
+        if (c.role == 'c')
+            ParseConfig(c.opts, a_port, b_port);
+
+    if (!CompileCommands(cmds, client_out, server_out, proto))
+        return false;
+
+    // Which role connects?  (first a()/b() command)
+    char connect_role = 0;
+    for (const RawCmd& c : cmds)
+        if (c.role == 'a' || c.role == 'b') { connect_role = c.role; break; }
+
+    uint16_t listen_port = (connect_role == 'a') ? b_port : a_port;
+    if (listen_port != 0) {
+        client_out.SetListenPort(listen_port);
+        server_out.SetListenPort(listen_port);
+    }
+
+    // Record each side's own ports so the pool never has to hardcode them.
+    // client_out is the a-side, server_out the b-side.  On the wire a's dst
+    // is b's src and vice versa:
+    //   a-side: src = a_port, dst = b_port
+    //   b-side: src = b_port, dst = a_port
+    client_out.SetSrcPort(a_port);
+    client_out.SetDstPort(b_port);
+    server_out.SetSrcPort(b_port);
+    server_out.SetDstPort(a_port);
+    return true;
 }
 
 //=========================================================================
@@ -451,10 +478,22 @@ void MultiProgram::Dump() const
                s.name.c_str(),
                s.stack.empty() ? "(default)" : s.stack.c_str(),
                s.activation);
+        if (!s.config.empty())
+            printf("  config=\"%s\"  a_port=%u b_port=%u  listen_port=%u\n",
+                   s.config.c_str(), s.a_port, s.b_port, s.ListenPort());
+        for (const auto& b : s.barriers)
+            printf("  barrier: wait for \"%s\" at a-step %zu / b-step %zu\n",
+                   b.child.c_str(), b.a_index, b.b_index);
         printf("  a-side (%zu steps):\n", s.a_prog.Size());
         s.a_prog.Dump();
         printf("  b-side (%zu steps):\n", s.b_prog.Size());
         s.b_prog.Dump();
+    }
+    if (!timeline.empty()) {
+        printf("global timeline (%zu entries):\n", timeline.size());
+        for (size_t i = 0; i < timeline.size(); ++i)
+            printf("  [%zu] %s:%c\n", i,
+                   timeline[i].session.c_str(), timeline[i].role);
     }
 }
 
@@ -466,24 +505,90 @@ void MultiProgram::Dump() const
 // each session's command list independently via CompileCommands().
 //=========================================================================
 
+//-------------------------------------------------------------------------
+// ParseConfig: extract role ports from a c() option body
+//
+// A c() command configures the flow.  Its body is a comma-separated list of
+// key=value pairs, e.g. "b=21" or "a=10.0.0.1,a=20".  Here we only pull out
+// the TCP ports for roles a and b (numeric values assigned to keys "a"/"b");
+// the full body is still applied to nodes verbatim via Configure(), which
+// interprets a=/b= as src/dst per role.  A key may carry a non-port value
+// (an IP address); we set the port only when the value parses as a number.
+//
+// When multiple values target the same role (e.g. an IP and a port), the
+// LAST numeric one wins for the port.
+//-------------------------------------------------------------------------
+static void ParseConfig(const string& body, uint16_t& a_port, uint16_t& b_port)
+{
+    size_t i = 0, n = body.size();
+    while (i < n) {
+        // key
+        size_t ks = i;
+        while (i < n && body[i] != '=' && body[i] != ',') ++i;
+        string key = body.substr(ks, i - ks);
+        // trim spaces
+        while (!key.empty() && (key.front()==' '||key.front()=='\t')) key.erase(key.begin());
+        while (!key.empty() && (key.back()==' '||key.back()=='\t')) key.pop_back();
+
+        string val;
+        if (i < n && body[i] == '=') {
+            ++i;
+            size_t vs = i;
+            while (i < n && body[i] != ',') ++i;
+            val = body.substr(vs, i - vs);
+        }
+        if (i < n && body[i] == ',') ++i;
+
+        // trim val
+        while (!val.empty() && (val.front()==' '||val.front()=='\t')) val.erase(val.begin());
+        while (!val.empty() && (val.back()==' '||val.back()=='\t')) val.pop_back();
+
+        // Only capture the port if val is a pure number in TCP range.
+        if ((key == "a" || key == "b") && !val.empty()) {
+            bool numeric = true;
+            for (char ch : val) if (ch < '0' || ch > '9') { numeric = false; break; }
+            if (numeric) {
+                unsigned long p = strtoul(val.c_str(), nullptr, 10);
+                if (p > 0 && p <= 65535) {
+                    if (key == "a") a_port = (uint16_t)p;
+                    else            b_port = (uint16_t)p;
+                }
+            }
+        }
+    }
+}
+
 bool MultiCompiler::Compile(
     const string& script,
     MultiProgram& out,
-    uint16_t listen_port,
     uint8_t  proto)
 {
     out.sessions.clear();
+    out.timeline.clear();
 
     vector<RawCmd> cmds = ParseScript(script);
     if (cmds.empty()) return false;
 
-    // Group commands by session name, preserving first-appearance order.
-    // Also capture per-session stack (from d()) and activation ordinal.
+    // Per-session accumulation.  We track, as we walk the command stream,
+    // how many a-side and b-side STEPS each session has emitted so far, so
+    // that when a sub-session interrupts a parent we can record a barrier
+    // at the parent's current step counts.
+    //
+    // Recall the compile rule: an a() command emits one step to a_prog
+    // (SEND) and one step to b_prog (RECEIVE); a b() command emits one step
+    // to b_prog (SEND) and one to a_prog (RECEIVE).  So EACH a()/b() command
+    // advances BOTH the session's a-side and b-side step counts by one.
     struct Group {
         string          name;
         string          stack;
         unsigned        activation;
         vector<RawCmd>  cmds;
+        size_t          a_steps = 0;   // a-side steps emitted so far
+        size_t          b_steps = 0;   // b-side steps emitted so far
+        string          config;        // accumulated c() config
+        uint16_t        a_port = 0;    // role-a tcp port from c(a=...)
+        uint16_t        b_port = 0;    // role-b tcp port from c(b=...)
+        vector<Barrier> barriers;
     };
     vector<Group> groups;
 
@@ -492,39 +597,107 @@ bool MultiCompiler::Compile(
         return nullptr;
     };
 
+    // The session that owns the command stream at each point.  When a NEW
+    // session first appears while a different session is "current", the
+    // current session gets a barrier on that new child.
+    string   current_session;
+    bool     have_current = false;
+
     unsigned ordinal = 0;
     for (const RawCmd& cmd : cmds) {
         string name = cmd.context.empty() ? string("default") : cmd.context;
 
         Group* g = find_group(name);
-        if (!g) {
-            groups.push_back(Group{name, "", ordinal, {}});
+        bool is_new = (g == nullptr);
+        if (is_new) {
+            Group ng;
+            ng.name       = name;
+            ng.activation = ordinal;
+            groups.push_back(std::move(ng));
             g = &groups.back();
         }
 
+        // Detect a parent->child transition: a brand-new session appearing
+        // while a different session is current means the current (parent)
+        // session must block here until this child completes.
+        if (is_new && have_current && current_session != name) {
+            Group* parent = find_group(current_session);
+            if (parent) {
+                Barrier b;
+                b.child   = name;
+                b.a_index = parent->a_steps;   // parent pauses here
+                b.b_index = parent->b_steps;
+                parent->barriers.push_back(b);
+            }
+        }
+
         if (cmd.role == 'd') {
-            // define: set/replace this session's stack.
             g->stack = cmd.opts;
+            // A define does not change which session is "current" for the
+            // purpose of barriers until an a()/b() command runs, but it does
+            // establish the child; we set current on first real command.
+        } else if (cmd.role == 'c') {
+            // config: accumulate the body and parse role ports from it.
+            if (!g->config.empty()) g->config += ",";
+            g->config += cmd.opts;
+            ParseConfig(cmd.opts, g->a_port, g->b_port);
         } else {
             g->cmds.push_back(cmd);
+            // Each a()/b() advances BOTH sides' step counts by one.
+            g->a_steps += 1;
+            g->b_steps += 1;
+            // This session now owns the stream.
+            current_session = name;
+            have_current = true;
+
+            // Record this command in the global schedule, in script order.
+            if (cmd.role == 'a' || cmd.role == 'b') {
+                TimelineEntry te;
+                te.session = name;
+                te.role    = cmd.role;
+                out.timeline.push_back(te);
+            }
         }
         ++ordinal;
     }
 
-    // Compile each group into a SessionProgram.
+    // Compile each group into a SessionProgram, carrying its barriers.
     for (const Group& g : groups) {
         SessionProgram sp;
         sp.name       = g.name;
         sp.stack      = g.stack;
         sp.activation = g.activation;
+        sp.barriers   = g.barriers;
+        sp.config     = g.config;
+        sp.a_port     = g.a_port;
+        sp.b_port     = g.b_port;
 
-        // A session with a d() but no a()/b() commands is a stack-only
-        // declaration; skip it (nothing to run).
         if (g.cmds.empty())
             continue;
 
-        if (!CompileCommands(g.cmds, sp.a_prog, sp.b_prog, listen_port, proto))
+        // Compile the a/b programs.  LISTEN steps come out with dst_port
+        // unset (0); the authoritative listen port comes ONLY from the
+        // script's c() command -- the LISTENING role's port -- stamped below.
+        if (!CompileCommands(g.cmds, sp.a_prog, sp.b_prog, proto))
             return false;
+
+        // Derive the listen port from the script's c() config and stamp the
+        // LISTEN step (the connecter targets the listening role's port as
+        // dst).  If the script gave no c() port, the LISTEN step matches on
+        // proto only (dst_port==0 => don't-care).
+        uint16_t script_port = sp.ListenPort();
+        if (script_port != 0) {
+            sp.a_prog.SetListenPort(script_port);
+            sp.b_prog.SetListenPort(script_port);
+        }
+
+        // Record each side's own ports on its program so the session's pool
+        // gets its destination port from the script's c() command, matching
+        // the single-session path (a-side dst = b_port, b-side dst = a_port).
+        sp.a_prog.SetSrcPort(sp.a_port);
+        sp.a_prog.SetDstPort(sp.b_port);
+        sp.b_prog.SetSrcPort(sp.b_port);
+        sp.b_prog.SetDstPort(sp.a_port);
 
         out.sessions.push_back(std::move(sp));
     }
@@ -553,6 +726,20 @@ public:
     void       Feed(const uint8_t* frame, uint32_t len);
     ExecStatus Poll();
 
+    // Advance the program, satisfying any RECEIVE/LISTEN steps that come
+    // first, until exactly ONE Send step has completed.  Returns:
+    //   Running  -- one send was emitted (scripted send done)
+    //   Blocked  -- stalled on a RECEIVE before reaching the send
+    //   Complete -- no more steps (program finished without a pending send)
+    //   Failed   -- error
+    // Used by the TimelineRunner to drive one scripted send at a time.
+    ExecStatus AdvanceOneSend();
+
+    // Emit a single unscripted keep-alive from this side using `opts`
+    // (typically "ack") on the current node/TCP state.  Does not touch the
+    // program index.  Returns true if a frame was produced.
+    bool EmitKeepAlive(const string& opts);
+
     StepResult StepOne();
     FlowMatch  InboundMatch() const;
     bool       InstantiateListener(const ParsedFlow& f);
@@ -563,6 +750,7 @@ public:
     ClientPool*        pool = nullptr;
     char               role = 'a';
     string             listen_stk = "ip4:tcp";
+    string             flow_config;   // c() config applied to nodes
 
     bool               have_key = false;
     FlowKey            key;                 // explicit key (if no pool)
@@ -640,6 +828,11 @@ bool FlowExecutorImpl::InstantiateListener(const ParsedFlow& f)
     node = make_shared<EndpointNode>(listen_stk.c_str(),
                                      string(1, role).c_str());
     node->Configure(cfg);
+    // Apply any additional script c() config (non-tuple settings).  The
+    // 5-tuple above already reflects the wire frame (NAT-safe); flow_config
+    // may carry other options the script specified.
+    if (!flow_config.empty())
+        node->Configure(flow_config);
     vi->Attach(node);
     return true;
 }
@@ -662,8 +855,15 @@ bool FlowExecutorImpl::Start()
     if (!is_listener) {
         // Connecter: eager-create the node from the pool.
         if (!pool) return false;
+        // Drive the pool's destination port from the compiled program (the
+        // c() command), so callers never hardcode pool.SetDstPort().  A zero
+        // program port leaves any port the caller set untouched.
+        pool->ApplyDstPort(prog->DstPort());
         node = pool->CreateNodeAs(string(1, role).c_str());
         if (!node) return false;
+        // Apply c() config from the script (ports, IPs) to this node.
+        if (!flow_config.empty())
+            node->Configure(flow_config);
         vi->Attach(node);
     } else {
         // Listener: node is created lazily on LISTEN.
@@ -783,6 +983,60 @@ ExecStatus FlowExecutorImpl::Poll()
     return ExecStatus::Complete;
 }
 
+//-------------------------------------------------------------------------
+// AdvanceOneSend: run steps until exactly one SEND completes
+//
+// The TimelineRunner calls this to execute a single scripted a()/b() send
+// on this side, first satisfying any RECEIVE/LISTEN steps that precede it.
+// If a preceding RECEIVE cannot be satisfied (peer frame not yet available),
+// it returns Blocked without consuming the pending send, so the runner can
+// retry after other sessions (or keep-alive) make progress.
+//-------------------------------------------------------------------------
+ExecStatus FlowExecutorImpl::AdvanceOneSend()
+{
+    if (failed)   return ExecStatus::Failed;
+    if (!started) return ExecStatus::Failed;
+
+    while (idx < prog->Size()) {
+        StepKind kind = (*prog)[idx].kind;
+
+        StepResult r = StepOne();
+        if (r == StepResult::Error) { failed = true; return ExecStatus::Failed; }
+        if (r == StepResult::Pending) {
+            // Blocked on a RECEIVE/LISTEN before reaching the send.
+            return ExecStatus::Blocked;
+        }
+        // r == Done
+        ++idx;
+        if (kind == StepKind::Send) {
+            // Exactly one scripted send completed.
+            return ExecStatus::Running;
+        }
+        // A RECEIVE/LISTEN completed; keep going to reach the send.
+    }
+    // Reached end of program without another send.
+    return ExecStatus::Complete;
+}
+
+//-------------------------------------------------------------------------
+// EmitKeepAlive: transmit an unscripted frame (e.g. "ack") out-of-band
+//
+// Generates a frame from the current node/TCP state and routes it to the
+// sink, exactly like a scripted SEND, but WITHOUT advancing the program
+// index.  Used by the TimelineRunner to keep an idle session's peer from
+// timing out while another session is busy.
+//-------------------------------------------------------------------------
+bool FlowExecutorImpl::EmitKeepAlive(const string& opts)
+{
+    if (!vi || !node) return false;
+    auto frames = vi->Transmit(opts);
+    if (frames.empty()) return false;
+    if (sink)
+        for (auto& fr : frames)
+            sink(fr);
+    return true;
+}
+
 //=========================================================================
 // FlowExecutor public API
 //=========================================================================
@@ -795,6 +1049,7 @@ void FlowExecutor::SetVI(VirtualInterface& vi)         { my->vi = &vi; }
 void FlowExecutor::SetRole(char role)                  { my->role = role; }
 void FlowExecutor::SetPool(ClientPool& pool)           { my->pool = &pool; }
 void FlowExecutor::SetListenStack(const char* stk)     { my->listen_stk = stk; }
+void FlowExecutor::SetConfig(const std::string& c)     { my->flow_config = c; }
 
 void FlowExecutor::SetFlowKey(const FlowKey& key)
 {
@@ -810,6 +1065,8 @@ void FlowExecutor::SetSink(std::function<void(const PacketBuf&)> sink)
 bool FlowExecutor::Start()                       { return my->Start(); }
 void FlowExecutor::Feed(const uint8_t* f, uint32_t n) { my->Feed(f, n); }
 ExecStatus FlowExecutor::Poll()                  { return my->Poll(); }
+ExecStatus FlowExecutor::AdvanceOneSend()        { return my->AdvanceOneSend(); }
+bool FlowExecutor::EmitKeepAlive(const std::string& opts) { return my->EmitKeepAlive(opts); }
 
 bool   FlowExecutor::IsListener() const { return my->is_listener; }
 bool   FlowExecutor::Done()       const { return my->prog && my->idx >= my->prog->Size(); }
@@ -993,8 +1250,30 @@ bool MultiRunner::Run(const MultiProgram& prog)
     unsigned clock = 0;
     bool all_ok = true;
 
+    // Helper: has the session named `n` finished? (or not started but its
+    // activation not yet reached is treated as "not done").
+    auto session_done = [&](const string& n) -> bool {
+        for (Live& l : lives)
+            if (l.sp->name == n)
+                return l.started && l.ea.Done() && l.eb.Done();
+        return true;  // no such session => nothing to wait for
+    };
+
+    // Helper: the lowest step index the parent is allowed to reach on each
+    // side, given its unmet barriers.  A barrier blocks the parent's a-side
+    // at a_index and b-side at b_index until its child session is done.
+    auto barrier_caps = [&](const Live& lv, size_t& a_cap, size_t& b_cap) {
+        a_cap = SIZE_MAX;   // unbounded unless a barrier applies
+        b_cap = SIZE_MAX;
+        for (const Barrier& br : lv.sp->barriers) {
+            if (!session_done(br.child)) {
+                if (br.a_index < a_cap) a_cap = br.a_index;
+                if (br.b_index < b_cap) b_cap = br.b_index;
+            }
+        }
+    };
+
     while (clock < my->max_iter) {
-        bool any_active = false;
         bool any_incomplete = false;
 
         for (Live& lv : lives) {
@@ -1005,12 +1284,14 @@ bool MultiRunner::Run(const MultiProgram& prog)
                 lv.ea.SetRole('a');
                 lv.ea.SetPool(*lv.bind.pool);
                 lv.ea.SetListenStack(my->listen_stk.c_str());
+                lv.ea.SetConfig(lv.sp->config);
 
                 lv.eb.SetProgram(lv.sp->b_prog);
                 lv.eb.SetVI(*lv.bind.vi_b);
                 lv.eb.SetRole('b');
                 lv.eb.SetPool(*lv.bind.pool);
                 lv.eb.SetListenStack(my->listen_stk.c_str());
+                lv.eb.SetConfig(lv.sp->config);
 
                 FlowExecutor* pa = &lv.ea;
                 FlowExecutor* pb = &lv.eb;
@@ -1025,27 +1306,34 @@ bool MultiRunner::Run(const MultiProgram& prog)
             if (!lv.started) { any_incomplete = true; continue; }
 
             bool done = lv.ea.Done() && lv.eb.Done();
-            if (done) {
-                if (!lv.ok) lv.ok = true;   // mark complete once
-                continue;
-            }
+            if (done) { lv.ok = true; continue; }
             any_incomplete = true;
-            any_active = true;
 
-            // Advance this session: listener-first.
+            // Compute how far this session may advance given its barriers.
+            // If the next step on a side is at or beyond the cap, that side
+            // is frozen until the blocking child session completes.
+            size_t a_cap, b_cap;
+            barrier_caps(lv, a_cap, b_cap);
+
             FlowExecutor* first  = &lv.ea;
             FlowExecutor* second = &lv.eb;
             if (lv.eb.IsListener() && !lv.ea.IsListener()) {
                 first = &lv.eb; second = &lv.ea;
             }
-            first->Poll();
-            second->Poll();
+
+            // Poll a side only if it has not yet reached its barrier cap.
+            auto poll_if_allowed = [&](FlowExecutor* ex) {
+                bool is_a = (ex == &lv.ea);
+                size_t cap = is_a ? a_cap : b_cap;
+                if (ex->StepIndex() < cap)
+                    ex->Poll();
+            };
+            poll_if_allowed(first);
+            poll_if_allowed(second);
         }
 
         ++clock;
-
-        if (!any_incomplete) break;   // all sessions complete
-        (void)any_active;
+        if (!any_incomplete) break;
     }
 
     // Final status + detach.
@@ -1057,4 +1345,199 @@ bool MultiRunner::Run(const MultiProgram& prog)
     }
 
     return all_ok;
+}
+
+//=========================================================================
+// TimelineRunnerImpl
+//
+// Walks MultiProgram::timeline (scripted commands in script order) and
+// drives each session's FlowExecutors one scripted send at a time.
+//
+// Per session we hold two cross-wired executors (ea/eb).  A timeline entry
+// {session S, role R} means "S's R-side performs its next scripted send".
+// We call AdvanceOneSend() on that side, which first satisfies any pending
+// RECEIVE steps (consuming frames the peer already queued) and then emits
+// the send, routing the frame to the peer via the sink coupling.
+//
+// If the R-side is Blocked (its preceding RECEIVE has no frame yet), we do
+// NOT skip ahead -- script order is a hard requirement.  We first try to
+// unblock by advancing the peer side of the SAME session (its scheduled
+// sends may be what feeds this receive), then tick keep-alive on any idle
+// keep-alive sessions, then retry.
+//=========================================================================
+
+struct KeepAliveCfg {
+    bool     enabled = false;
+    char     side    = 'a';
+    string   opts    = "ack";
+    unsigned threshold = 4;
+};
+
+class TimelineRunnerImpl {
+public:
+    struct Live {
+        const SessionProgram* sp = nullptr;
+        SessionBinding        bind;
+        FlowExecutor          ea, eb;
+        bool                  started = false;
+        KeepAliveCfg          ka;
+    };
+
+    std::map<string, SessionBinding> bindings;
+    std::map<string, KeepAliveCfg>   keepalives;
+    string   listen_stk = "ip4:tcp";
+    unsigned max_iter   = 20000;
+
+    Live* find(std::deque<Live>& lives, const string& name) {
+        for (Live& l : lives) if (l.sp->name == name) return &l;
+        return nullptr;
+    }
+
+    void StartSession(Live& lv) {
+        lv.ea.SetProgram(lv.sp->a_prog);
+        lv.ea.SetVI(*lv.bind.vi_a);
+        lv.ea.SetRole('a');
+        lv.ea.SetPool(*lv.bind.pool);
+        lv.ea.SetListenStack(listen_stk.c_str());
+        lv.ea.SetConfig(lv.sp->config);
+
+        lv.eb.SetProgram(lv.sp->b_prog);
+        lv.eb.SetVI(*lv.bind.vi_b);
+        lv.eb.SetRole('b');
+        lv.eb.SetPool(*lv.bind.pool);
+        lv.eb.SetListenStack(listen_stk.c_str());
+        lv.eb.SetConfig(lv.sp->config);
+
+        FlowExecutor* pa = &lv.ea;
+        FlowExecutor* pb = &lv.eb;
+        lv.ea.SetSink([pb](const PacketBuf& f){ pb->Feed(f); });
+        lv.eb.SetSink([pa](const PacketBuf& f){ pa->Feed(f); });
+
+        lv.ea.Start();
+        lv.eb.Start();
+        lv.started = true;
+    }
+};
+
+TimelineRunner::TimelineRunner()  { my = new TimelineRunnerImpl; }
+TimelineRunner::~TimelineRunner() { delete my; }
+
+void TimelineRunner::Bind(const string& session,
+                          VirtualInterface& vi_a,
+                          VirtualInterface& vi_b,
+                          ClientPool& pool)
+{
+    SessionBinding b;
+    b.vi_a = &vi_a; b.vi_b = &vi_b; b.pool = &pool;
+    my->bindings[session] = b;
+}
+
+void TimelineRunner::SetKeepAlive(const string& session, char side,
+                                  const string& opts, unsigned idle_threshold)
+{
+    KeepAliveCfg c;
+    c.enabled = true; c.side = side; c.opts = opts; c.threshold = idle_threshold;
+    my->keepalives[session] = c;
+}
+
+void TimelineRunner::SetListenStack(const char* stk) { my->listen_stk = stk; }
+void TimelineRunner::SetMaxIter(unsigned n)          { my->max_iter = n; }
+
+bool TimelineRunner::Run(const MultiProgram& prog)
+{
+    // Build live state for every session.
+    std::deque<TimelineRunnerImpl::Live> lives;
+    for (const auto& sp : prog.sessions) {
+        auto it = my->bindings.find(sp.name);
+        if (it == my->bindings.end()) {
+            fprintf(stderr, "TimelineRunner: no binding for session \"%s\"\n",
+                    sp.name.c_str());
+            return false;
+        }
+        lives.emplace_back();
+        auto& lv = lives.back();
+        lv.sp   = &sp;
+        lv.bind = it->second;
+        auto ka = my->keepalives.find(sp.name);
+        if (ka != my->keepalives.end()) lv.ka = ka->second;
+    }
+
+    // Keep-alive tick: emit keep-alives for idle sessions.
+    auto tick_keepalive = [&]() {
+        for (auto& lv : lives) {
+            if (!lv.ka.enabled || !lv.started) continue;
+            FlowExecutor& ex = (lv.ka.side == 'b') ? lv.eb : lv.ea;
+            // Only emit if that side has an instantiated node.
+            if (ex.Node())
+                ex.EmitKeepAlive(lv.ka.opts);
+        }
+    };
+
+    // Execute the global timeline in order.
+    unsigned guard = 0;
+    for (const TimelineEntry& te : prog.timeline) {
+        auto* lv = my->find(lives, te.session);
+        if (!lv) {
+            fprintf(stderr, "TimelineRunner: timeline references unknown "
+                            "session \"%s\"\n", te.session.c_str());
+            return false;
+        }
+        if (!lv->started)
+            my->StartSession(*lv);
+
+        FlowExecutor& sender = (te.role == 'b') ? lv->eb : lv->ea;
+        FlowExecutor& peer   = (te.role == 'b') ? lv->ea : lv->eb;
+
+        // Drive exactly one scripted send for this timeline entry.
+        unsigned idle = 0;
+        for (;;) {
+            if (++guard > my->max_iter) {
+                fprintf(stderr, "TimelineRunner: stuck on %s:%c\n",
+                        te.session.c_str(), te.role);
+                return false;
+            }
+
+            ExecStatus s = sender.AdvanceOneSend();
+
+            if (s == ExecStatus::Running || s == ExecStatus::Complete) {
+                // One scripted send emitted (or side already done).  Let the
+                // peer consume any resulting frames / advance its receives.
+                peer.Poll();
+                break;
+            }
+            if (s == ExecStatus::Failed) {
+                fprintf(stderr, "TimelineRunner: %s:%c failed\n",
+                        te.session.c_str(), te.role);
+                return false;
+            }
+
+            // Blocked: the sender is waiting on a RECEIVE before its send.
+            // Try to unblock by advancing the peer (its scheduled sends feed
+            // this receive), then tick keep-alive on idle sessions.
+            peer.Poll();
+            if (++idle >= 1)
+                tick_keepalive();
+        }
+    }
+
+    // Drain: let every session finish any trailing receives.
+    for (unsigned r = 0; r < 64; ++r) {
+        bool any = false;
+        for (auto& lv : lives) {
+            if (!lv.started) continue;
+            if (!lv.ea.Done()) { lv.ea.Poll(); any = true; }
+            if (!lv.eb.Done()) { lv.eb.Poll(); any = true; }
+        }
+        if (!any) break;
+    }
+
+    // Status + detach.
+    bool ok = true;
+    for (auto& lv : lives) {
+        bool done = lv.started && lv.ea.Done() && lv.eb.Done();
+        if (!done) ok = false;
+        if (lv.bind.vi_a) lv.bind.vi_a->Detach();
+        if (lv.bind.vi_b) lv.bind.vi_b->Detach();
+    }
+    return ok;
 }

@@ -210,6 +210,16 @@ void ClientPool::SetDstPort(uint16_t port)
     my->dst_port = port;
 }
 
+void ClientPool::ApplyDstPort(uint16_t port)
+{
+    if (port == 0) return;          // unset => leave existing dst port alone
+    my->dst_port = port;
+    // If a key has already been produced, patch it so the change takes
+    // effect for the flow currently positioned (Next() already called).
+    if (my->started)
+        my->current.dst_port = port;
+}
+
 void ClientPool::SetProtocol(const string& proto)
 {
     if (proto == "tcp" || proto == "TCP")

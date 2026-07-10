@@ -48,6 +48,7 @@
 
 #include <cstring>
 #include <cstdio>
+#include <utility>   // std::move
 
 using namespace std;
 

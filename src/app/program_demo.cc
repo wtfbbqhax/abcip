@@ -23,6 +23,7 @@ static void demo_compile()
     print_sep("Demo 1: Compile a(syn) b(syn,ack) a(ack) a(ack,len=64) b(ack) a(fin,ack) b(fin,ack) a(ack)");
 
     const char* script =
+        "c(b=80)\n"
         "a(syn)\n"
         "b(syn,ack)\n"
         "a(ack)\n"
@@ -34,7 +35,7 @@ static void demo_compile()
 
     FlowProgram client_prog, server_prog;
     ProgramCompiler compiler;
-    bool ok = compiler.Compile(script, client_prog, server_prog, /*listen_port=*/80);
+    bool ok = compiler.Compile(script, client_prog, server_prog);
     printf("Compile: %s\n", ok ? "ok" : "FAILED");
 
     printf("\nClient program (%zu steps):\n", client_prog.Size());
@@ -52,6 +53,7 @@ static void demo_run()
     print_sep("Demo 2: Run 3 TCP handshakes via ProgramRunner");
 
     const char* script =
+        "c(b=80)\n"
         "a(syn)\n"
         "b(syn,ack)\n"
         "a(ack)\n"
@@ -63,7 +65,7 @@ static void demo_run()
 
     FlowProgram client_prog, server_prog;
     ProgramCompiler compiler;
-    compiler.Compile(script, client_prog, server_prog, /*listen_port=*/80);
+    compiler.Compile(script, client_prog, server_prog);
 
     // Long-lived VirtualInterfaces
     VirtualInterface vi_client, vi_server;
@@ -82,7 +84,7 @@ static void demo_run()
     pool.SetSrcIP("10.0.10.1", 1);
     pool.SetSrcPort(55000, 3);
     pool.SetDstIP("10.0.20.1");
-    pool.SetDstPort(80);
+    // dst port now comes from the compiled program (c() command)
 
     // Runner
     ProgramRunner runner;
@@ -107,11 +109,11 @@ static void demo_handshake_only()
 {
     print_sep("Demo 3: Handshake only -- compile + run");
 
-    const char* script = "a(syn)\nb(syn,ack)\na(ack)\n";
+    const char* script = "c(b=443)\na(syn)\nb(syn,ack)\na(ack)\n";
 
     FlowProgram cp, sp;
     ProgramCompiler compiler;
-    compiler.Compile(script, cp, sp, 443);
+    compiler.Compile(script, cp, sp);
 
     printf("Client steps:\n"); cp.Dump();
     printf("Server steps:\n"); sp.Dump();
@@ -126,7 +128,7 @@ static void demo_handshake_only()
     pool.SetSrcIP("192.168.1.1", 1);
     pool.SetSrcPort(60000, 1);
     pool.SetDstIP("192.168.1.2");
-    pool.SetDstPort(443);
+    // dst port now comes from the compiled program (c() command)
 
     ProgramRunner runner;
     runner.SetClientVI(vi_c);
@@ -151,11 +153,11 @@ static void demo_b_connects()
 {
     print_sep("Demo 4: Server-initiated flow (b connects, a listens)");
 
-    const char* script = "b(syn)\na(syn,ack)\nb(ack)\n";
+    const char* script = "c(a=80)\nb(syn)\na(syn,ack)\nb(ack)\n";
 
     FlowProgram a_prog, b_prog;
     ProgramCompiler compiler;
-    compiler.Compile(script, a_prog, b_prog, /*listen_port=*/80);
+    compiler.Compile(script, a_prog, b_prog);
 
     printf("A-side program (listener):\n"); a_prog.Dump();
     printf("B-side program (connecter):\n"); b_prog.Dump();
@@ -175,7 +177,7 @@ static void demo_b_connects()
     pool.SetSrcIP("10.0.20.1", 1);   // b connects from here
     pool.SetSrcPort(40000, 2);
     pool.SetDstIP("10.0.10.1");       // a listens here
-    pool.SetDstPort(80);
+    // dst port now comes from the compiled program (c() command)
 
     ProgramRunner runner;
     runner.SetClientVI(vi_a);   // a-side
@@ -206,10 +208,10 @@ static void demo_standalone()
 {
     print_sep("Demo 5: Standalone executors (manual frame pump)");
 
-    const char* script = "a(syn)\nb(syn,ack)\na(ack)\n";
+    const char* script = "c(b=80)\na(syn)\nb(syn,ack)\na(ack)\n";
     FlowProgram a_prog, b_prog;
     ProgramCompiler compiler;
-    compiler.Compile(script, a_prog, b_prog, /*listen_port=*/80);
+    compiler.Compile(script, a_prog, b_prog);
 
     VirtualInterface vi_a, vi_b;
     vi_a.SetSrcMac("aa:bb:cc:11:11:11"); vi_a.SetRouterMac("00:de:ad:be:ef:00");
@@ -221,7 +223,7 @@ static void demo_standalone()
     pool.SetSrcIP("10.0.10.1", 1);
     pool.SetSrcPort(55000, 1);
     pool.SetDstIP("10.0.20.1");
-    pool.SetDstPort(80);
+    // dst port now comes from the compiled program (c() command)
     pool.Next();
 
     // Two independent executors.  Their sinks push into simple queues that

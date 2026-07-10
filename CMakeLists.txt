@@ -254,6 +254,7 @@ add_abcip_demo(vi_demo)
 add_abcip_demo(pool_demo)
 add_abcip_demo(program_demo)
 add_abcip_demo(multi_demo)
+add_abcip_demo(timeline_demo)
 
 if(BUILD_DAQ)
     add_library(daq_abc MODULE

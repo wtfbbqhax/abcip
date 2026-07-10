@@ -175,6 +175,14 @@ public:
     void SetDstPort(uint16_t port);
     void SetProtocol(const std::string& proto);
 
+    // ApplyDstPort(port):
+    //   Set the destination port from an already-compiled program and, if a
+    //   flow key has already been produced (Next() was called), patch the
+    //   current key too.  This lets a FlowExecutor drive the pool's dst port
+    //   from the script's c() command so callers never hardcode it.  A zero
+    //   port is ignored (leaves any existing dst port untouched).
+    void ApplyDstPort(uint16_t port);
+
     // ------------------------------------------------------------------
     // Wrap mode (default: off)
     //

@@ -204,11 +204,30 @@ public:
     const FlowStep& operator[](size_t i) const { return steps[i]; }
     size_t          Size()               const { return steps.size(); }
 
+    // Stamp the given dst_port onto every LISTEN step.  Used to apply the
+    // listen port derived from the script's c() config to the listener match.
+    void SetListenPort(uint16_t port) {
+        for (FlowStep& s : steps)
+            if (s.kind == StepKind::Listen) s.match.dst_port = port;
+    }
+
+    // Ports for THIS side of the flow, derived from the script's c() command
+    // by the compiler.  For the connecting side these are the source and
+    // destination ports the connecter uses on the wire; the destination port
+    // is what a ClientPool should assign so the pool never hardcodes it.
+    // 0 means "unset" (the script gave no c() port for that role).
+    uint16_t SrcPort() const { return src_port; }
+    uint16_t DstPort() const { return dst_port; }
+    void SetSrcPort(uint16_t p) { src_port = p; }
+    void SetDstPort(uint16_t p) { dst_port = p; }
+
     // Human-readable dump for debugging.
     void Dump() const;
 
 private:
     std::vector<FlowStep> steps;
+    uint16_t src_port = 0;   // this side's source port (from c())
+    uint16_t dst_port = 0;   // this side's destination port (from c())
 };
 
 //=========================================================================
@@ -217,13 +236,15 @@ private:
 
 class ProgramCompiler {
 public:
-    // Parse script (newline-separated a()/b()/c() commands) and fill
+    // Parse script (newline-separated a()/b()/c()/d() commands) and fill
     // client_out and server_out with the corresponding steps.
     //
-    // listen_port: the port the server will listen on (must match tcp:b
-    //   in the script's c() config, or be passed explicitly here).
-    //   If 0, the compiler infers it from the first b() command's context
-    //   or leaves it as a wildcard.
+    // The listen port is NOT a parameter -- it comes ONLY from the script's
+    // c() command.  c(b=N) sets role b's port; c(a=N) sets role a's port.
+    // The listener matches on the LISTENING role's port:
+    //   - if a connects, b listens  => listen port = c(b=...)
+    //   - if b connects, a listens  => listen port = c(a=...)
+    // With no c() port, the LISTEN step matches on proto only (wildcard).
     //
     // proto: IPPROTO_TCP (default) or IPPROTO_UDP.
     //
@@ -231,8 +252,7 @@ public:
     bool Compile(const std::string& script,
                  FlowProgram& client_out,
                  FlowProgram& server_out,
-                 uint16_t listen_port = 0,
-                 uint8_t  proto       = 6);
+                 uint8_t  proto = 6);
 };
 
 //=========================================================================
@@ -330,6 +350,10 @@ public:
     // Stack for lazily-created listener nodes (default "ip4:tcp").
     void SetListenStack(const char* stk);
 
+    // Flow configuration from the script's c() commands (e.g. "b=21"),
+    // applied to this executor's node(s) via EndpointNode::Configure().
+    void SetConfig(const std::string& config);
+
     // Outbound sink: invoked once per frame this executor sends.
     // If not set, sends still go to the VI's bound MbufPolicy (if any).
     void SetSink(std::function<void(const PacketBuf&)> sink);
@@ -346,6 +370,18 @@ public:
     // Advance the program as far as possible without new input.
     // Returns the resulting status.
     ExecStatus Poll();
+
+    // Advance until exactly one scripted SEND completes (satisfying any
+    // preceding RECEIVE/LISTEN steps first).  Returns Running if a send was
+    // emitted, Blocked if stalled on a receive, Complete if the program is
+    // finished, Failed on error.  Used by TimelineRunner for fine-grained,
+    // script-ordered cross-session scheduling.
+    ExecStatus AdvanceOneSend();
+
+    // Emit an unscripted keep-alive frame (e.g. "ack") on the current TCP
+    // state without advancing the program.  Returns true if a frame was
+    // produced.  Used to keep an idle session's peer from timing out.
+    bool EmitKeepAlive(const std::string& opts);
 
     // Convenience queries.
     bool IsListener() const;
@@ -387,6 +423,27 @@ private:
 // starting it until the enclosing session has progressed that far.
 //=========================================================================
 
+// A Barrier marks a point in a session's execution where it must pause and
+// wait for a named sub-session to run to completion before proceeding.
+//
+// When a sub-session (e.g. "ftp-data") first appears partway through a
+// parent session's command stream, the parent's execution splits: the
+// commands before the sub-session, then a barrier, then the commands after.
+//
+// a_index / b_index are the step indices in the parent's a-side and b-side
+// programs at which the barrier takes effect.  The parent may not advance
+// its a-side past a_index (or b-side past b_index) until the sub-session
+// named `child` reports Complete.
+//
+// Because the parent's a() and b() commands land in different programs, a
+// single insertion point in the script corresponds to a boundary in each of
+// the two programs -- hence separate a_index and b_index.
+struct Barrier {
+    std::string child;    // sub-session that must complete first
+    size_t      a_index;  // parent a-side may not pass this step index
+    size_t      b_index;  // parent b-side may not pass this step index
+};
+
 struct SessionProgram {
     std::string name;          // "default", "ftp-data", ...
     std::string stack;         // stack from d(); empty => runner default
@@ -394,17 +451,57 @@ struct SessionProgram {
     FlowProgram b_prog;        // "b"-side program for this session
     unsigned    activation = 0;// global command index of first command
 
+    // Flow configuration from c() commands, e.g. "b=21" or "a=10.0.0.1,a=20".
+    // Applied to this session's nodes via EndpointNode::Configure().  The
+    // a=/b= keys map to src/dst per the node's role (see Configure()).
+    std::string config;
+
+    // TCP ports for each role, parsed from c() (0 => unset).  Used to derive
+    // the LISTEN match port from the SCRIPT rather than a hardcoded default:
+    // the listening role's port is what the connecter targets as dst_port.
+    uint16_t a_port = 0;
+    uint16_t b_port = 0;
+
+    // Barriers where this (parent) session must wait for a sub-session.
+    // Ordered by step index.
+    std::vector<Barrier> barriers;
+
     // Convenience: does this session's a-side (or b-side) connect?
     bool AConnects() const
     { return a_prog.Size() && a_prog[0].kind != StepKind::Listen; }
     bool BConnects() const
     { return b_prog.Size() && b_prog[0].kind != StepKind::Listen; }
+
+    // The port the listener must match on: the LISTENING role's port.
+    // If a connects, b listens => b_port; if b connects, a listens => a_port.
+    uint16_t ListenPort() const
+    { return AConnects() ? b_port : a_port; }
+};
+
+// A TimelineEntry is one scripted a()/b() command, tagged with its session,
+// in exact script order.  The global schedule is the ordered list of these
+// entries -- it IS the execution order the runner must reproduce.
+//
+//   session: which session the command belongs to
+//   role:    'a' if the command was a(...), 'b' if b(...)
+//
+// role indicates which SIDE of the session performs the scripted SEND for
+// this entry: an a() command is an a-side send (and a b-side receive); a
+// b() command is a b-side send (and an a-side receive).
+struct TimelineEntry {
+    std::string session;
+    char        role;    // 'a' or 'b'
 };
 
 class MultiProgram {
 public:
     // Sessions in order of first appearance.
     std::vector<SessionProgram> sessions;
+
+    // Global execution schedule: every scripted a()/b() command, tagged
+    // with its session, in exact script line order.  A TimelineRunner walks
+    // this list to reproduce cross-session interleaving precisely.
+    std::vector<TimelineEntry> timeline;
 
     // Find a session by name (nullptr if absent).
     SessionProgram*       Find(const std::string& name);
@@ -413,7 +510,7 @@ public:
     // Number of distinct sessions.
     size_t Size() const { return sessions.size(); }
 
-    // Human-readable dump of every session's programs.
+    // Human-readable dump of every session's programs and the timeline.
     void Dump() const;
 };
 
@@ -421,11 +518,15 @@ class MultiCompiler {
 public:
     // Compile a (possibly multi-session) script into a MultiProgram.
     //
-    // listen_port / proto are applied to every session's LISTEN steps
-    // unless a session's own configuration overrides them (future work).
+    // Each session's listen port comes ONLY from its own c() command; there
+    // is no listen_port parameter.  Per session: if a connects, the listen
+    // port is c(b=...); if b connects, it is c(a=...).  Sessions without a
+    // c() port compile their LISTEN step as a proto-only (wildcard) match.
     //
     // Session semantics:
     //   - A d()/define command sets that session's stack and (re)starts it.
+    //   - A c()/config command sets that session's flow ports (and other
+    //     per-role options applied to nodes via Configure()).
     //   - a()/b() commands are grouped by context and compiled with the
     //     same symmetric rule used by ProgramCompiler.
     //   - The first a()/b() in each session determines connect/listen for
@@ -434,8 +535,7 @@ public:
     // Returns true on success.
     bool Compile(const std::string& script,
                  MultiProgram& out,
-                 uint16_t listen_port = 0,
-                 uint8_t  proto       = 6);
+                 uint8_t  proto = 6);
 };
 
 //=========================================================================
@@ -554,4 +654,71 @@ public:
 
 private:
     class MultiRunnerImpl* my;
+};
+
+//=========================================================================
+// TimelineRunner: script-ordered, fine-grained cross-session scheduling
+//=========================================================================
+//
+// Where MultiRunner activates whole sessions and lets them run
+// concurrently (with coarse barriers), TimelineRunner reproduces the EXACT
+// script line order across sessions.  It walks the MultiProgram's global
+// timeline -- one entry per scripted a()/b() command, in script order --
+// and executes each command on its session before moving to the next.
+//
+// This is what lets a control session yield mid-stream to a data transfer
+// and resume only after a specific data command, or interleave a single
+// control command between two data commands, exactly as written:
+//
+//   ftp-data:a(syn)
+//   ftp-data:b(syn,ack)
+//   ftp-data:a(ack)
+//   ftp-control:a(fin,ack)     <- one control command, mid-data
+//   ftp-data:a(psh,len=1024)
+//   ftp-data:b(fin,ack)
+//   ftp-control:b(ack,pay=...)
+//   ftp-data:a(fin,ack)
+//   ftp-data:b(ack)
+//
+// Each session still runs as an independent pair of FlowExecutors with no
+// shared state; the timeline only dictates the ORDER in which their
+// scripted sends fire.
+//
+// Keep-alive
+// ----------
+// While the timeline is stalled waiting for a frame (e.g. a data RECEIVE
+// that the peer has not sent yet), a session marked for keep-alive emits
+// periodic unscripted ACKs so its peer does not time out during a long or
+// stalled child transfer.  Enable per session with SetKeepAlive().
+//=========================================================================
+
+class TimelineRunner {
+public:
+    TimelineRunner();
+    ~TimelineRunner();
+
+    // Register interfaces + pool for a session (borrowed, must outlive Run).
+    void Bind(const std::string& session,
+              VirtualInterface& vi_a,
+              VirtualInterface& vi_b,
+              ClientPool&       pool);
+
+    // Enable automatic keep-alive on a session.  While the timeline is
+    // blocked, this session emits `opts` (default "ack") from the given
+    // side every `idle_threshold` stalled rounds.
+    //   side: 'a' or 'b' -- which side sends the keep-alive
+    void SetKeepAlive(const std::string& session,
+                      char side = 'a',
+                      const std::string& opts = "ack",
+                      unsigned idle_threshold = 4);
+
+    void SetListenStack(const char* stk);
+    void SetMaxIter(unsigned n);   // default 20000
+
+    // Execute the global timeline.  Returns true if every scripted command
+    // ran and all sessions completed.
+    bool Run(const MultiProgram& prog);
+
+private:
+    class TimelineRunnerImpl* my;
 };
